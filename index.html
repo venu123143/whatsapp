@@ -1,35 +1,38 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Whatsapp</title>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
-  <script src="https://webrtc.github.io/adapter/adapter-latest.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b141a" />
+  <title>WhatsApp Web</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <script>
-    if (localStorage.getItem("theme")) {
-      var theme = localStorage.getItem("theme");
-      document.documentElement.className = theme;
-    }
-  </script>
-  <script type="text/javascript">
-    (function (l) {
-      if (l.search[1] === '/') {
-        var decoded = l.search.slice(1).split('&').map(function (s) {
-          return s.replace(/~and~/g, '&')
-        }).join('?');
-        window.history.replaceState(null, null,
-          l.pathname.slice(0, -1) + decoded + l.hash
-        );
+    (function () {
+      try {
+        var stored = localStorage.getItem("whatsapp-theme") || "dark";
+        var root = document.documentElement;
+        root.classList.remove("light", "dark");
+        if (stored === "system") {
+          var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          root.classList.add(prefersDark ? "dark" : "light");
+        } else {
+          root.classList.add(stored === "light" ? "light" : "dark");
+        }
+      } catch (_) {
+        document.documentElement.classList.add("dark");
       }
-    }(window.location))
+    })();
   </script>
 </head>
 
-<body class="">
+<body class="bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground overflow-hidden">
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
