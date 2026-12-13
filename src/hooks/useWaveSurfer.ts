@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
+import { WAVESURFER_DEFAULTS } from "@/lib/constants";
+
+type PlaybackRate = (typeof WAVESURFER_DEFAULTS.PLAYBACK_RATES)[number];
 
 interface UseWaveSurferOptions {
   audioUrl?: string | null;
@@ -10,7 +13,7 @@ interface UseWaveSurferOptions {
 export function useWaveSurfer({
   audioUrl,
   isOutgoing = false,
-  height = 32,
+  height = WAVESURFER_DEFAULTS.DEFAULT_HEIGHT,
 }: UseWaveSurferOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const waveSurferRef = useRef<WaveSurfer | null>(null);
@@ -19,19 +22,23 @@ export function useWaveSurfer({
   const [isReady, setIsReady] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1);
+  const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(1);
 
   useEffect(() => {
     if (!containerRef.current || !audioUrl) return;
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor: isOutgoing ? "rgba(255,255,255,0.42)" : "rgba(134,150,160,0.45)",
-      progressColor: isOutgoing ? "#34d399" : "#10b981",
+      waveColor: isOutgoing
+        ? WAVESURFER_DEFAULTS.OUTGOING_WAVE_COLOR
+        : WAVESURFER_DEFAULTS.INCOMING_WAVE_COLOR,
+      progressColor: isOutgoing
+        ? WAVESURFER_DEFAULTS.OUTGOING_PROGRESS_COLOR
+        : WAVESURFER_DEFAULTS.INCOMING_PROGRESS_COLOR,
       cursorColor: "transparent",
-      barWidth: 2.5,
-      barGap: 2,
-      barRadius: 3,
+      barWidth: WAVESURFER_DEFAULTS.BAR_WIDTH,
+      barGap: WAVESURFER_DEFAULTS.BAR_GAP,
+      barRadius: WAVESURFER_DEFAULTS.BAR_RADIUS,
       height,
       normalize: true,
     });
@@ -67,8 +74,9 @@ export function useWaveSurfer({
   }, []);
 
   const cyclePlaybackRate = useCallback(() => {
-    const nextRate: 1 | 1.5 | 2 =
-      playbackRate === 1 ? 1.5 : playbackRate === 1.5 ? 2 : 1;
+    const rates = WAVESURFER_DEFAULTS.PLAYBACK_RATES;
+    const currentIdx = rates.indexOf(playbackRate);
+    const nextRate = rates[(currentIdx + 1) % rates.length];
     setPlaybackRate(nextRate);
     waveSurferRef.current?.setPlaybackRate(nextRate);
   }, [playbackRate]);

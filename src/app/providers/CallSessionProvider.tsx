@@ -11,6 +11,11 @@ import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { RTC_CONFIG } from "@/lib/constants/rtcConfig";
 import { useAppDispatch, useAppSelector } from "@/store";
+import {
+  selectActiveCallRoomId,
+  selectConnections,
+  selectIncomingCall,
+} from "@/store/selectors";
 import { setIncomingCall } from "@/store/slices/authSlice";
 import {
   setActiveCallRoomId,
@@ -55,9 +60,9 @@ export function CallSessionProvider({
   const dispatch = useAppDispatch();
   const { callsSocket, isCallsConnected } = useSockets();
 
-  const connections = useAppSelector((s) => s.chat.connections);
-  const incomingCall = useAppSelector((s) => s.auth.incomingCall);
-  const activeCallRoomId = useAppSelector((s) => s.calls.activeCallRoomId);
+  const connections = useAppSelector(selectConnections);
+  const incomingCall = useAppSelector(selectIncomingCall);
+  const activeCallRoomId = useAppSelector(selectActiveCallRoomId);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);

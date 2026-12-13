@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { Loader2Icon, MessageSquareTextIcon } from "lucide-react";
 import { useAppSelector } from "@/store";
+import { selectCurrentUser, selectIsBootstrapped } from "@/store/selectors";
 
 function BootSplash() {
   return (
@@ -18,7 +19,8 @@ function BootSplash() {
 }
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { user, bootstrapped } = useAppSelector((s) => s.auth);
+  const user = useAppSelector(selectCurrentUser);
+  const bootstrapped = useAppSelector(selectIsBootstrapped);
   const location = useLocation();
 
   if (!bootstrapped && !user) {
@@ -33,7 +35,8 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 }
 
 export function GuestRoute({ children }: { children: ReactNode }) {
-  const { user, bootstrapped } = useAppSelector((s) => s.auth);
+  const user = useAppSelector(selectCurrentUser);
+  const bootstrapped = useAppSelector(selectIsBootstrapped);
 
   if (!bootstrapped && !user) {
     return <BootSplash />;

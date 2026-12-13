@@ -1,25 +1,24 @@
-import { useMemo } from "react";
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { ChatConversationPane } from "@/features/chat/components/ChatConversationPane";
-import { ChatSidebar } from "@/features/chat/components/ChatSidebar";
-import { DeleteMessageDialog } from "@/features/chat/components/DeleteMessageDialog";
-import { EditMessageDialog } from "@/features/chat/components/EditMessageDialog";
-import { WelcomeEmptyPane } from "@/features/chat/components/WelcomeEmptyPane";
+import {
+  ChatConversationPane,
+  ChatSidebar,
+  DeleteMessageDialog,
+  EditMessageDialog,
+  WelcomeEmptyPane,
+} from "@/features/chat/components";
+import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useAppSelector } from "@/store";
+import { selectActiveConnection } from "@/store/selectors";
 
 export function ChatWorkspacePage() {
   const isMobile = useIsMobile();
-  const { connections, activeRoomId } = useAppSelector((s) => s.chat);
-
-  const activeConnection = useMemo(
-    () => connections.find((c) => c.room_id === activeRoomId) ?? null,
-    [connections, activeRoomId]
-  );
+  const activeConnection = useAppSelector(selectActiveConnection);
+  const { RESIZABLE_LAYOUT } = CHAT_UI_CONSTANTS;
 
   return (
     <div className="h-full w-full overflow-hidden">
@@ -32,15 +31,15 @@ export function ChatWorkspacePage() {
       ) : (
         <ResizablePanelGroup direction="horizontal" className="h-full w-full">
           <ResizablePanel
-            defaultSize={32}
-            minSize={24}
-            maxSize={46}
+            defaultSize={RESIZABLE_LAYOUT.SIDEBAR_DEFAULT}
+            minSize={RESIZABLE_LAYOUT.SIDEBAR_MIN}
+            maxSize={RESIZABLE_LAYOUT.SIDEBAR_MAX}
             className="min-w-[290px]"
           >
             <ChatSidebar />
           </ResizablePanel>
           <ResizableHandle />
-          <ResizablePanel defaultSize={68}>
+          <ResizablePanel defaultSize={RESIZABLE_LAYOUT.MAIN_DEFAULT}>
             {activeConnection ? (
               <ChatConversationPane connection={activeConnection} />
             ) : (

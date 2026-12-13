@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BREAKPOINTS } from "@/lib/constants";
 
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState<boolean>(() => {
@@ -19,9 +20,9 @@ export function useMediaQuery(query: string): boolean {
 }
 
 export function useIsMobile(): boolean {
-  return useMediaQuery("(max-width: 767px)");
+  return useMediaQuery(BREAKPOINTS.MOBILE_QUERY);
 }
 
 export function useIsDesktop(): boolean {
-  return useMediaQuery("(min-width: 1024px)");
+  return useMediaQuery(BREAKPOINTS.DESKTOP_QUERY);
 }

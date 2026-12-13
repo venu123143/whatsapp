@@ -25,6 +25,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils/cn";
 import { useAppDispatch, useAppSelector } from "@/store";
+import {
+  selectActiveRoomId,
+  selectCurrentUser,
+  selectHasUnviewedStories,
+  selectUnreadChatsCount,
+} from "@/store/selectors";
 import { setActiveSheet } from "@/store/slices/uiSlice";
 
 export function AppNavRail() {
@@ -34,18 +40,10 @@ export function AppNavRail() {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { isChatConnected } = useSockets();
 
-  const user = useAppSelector((s) => s.auth.user);
-  const connections = useAppSelector((s) => s.chat.connections);
-  const activeRoomId = useAppSelector((s) => s.chat.activeRoomId);
-  const stories = useAppSelector((s) => s.status.stories);
-
-  const totalUnreadChats = connections.reduce(
-    (acc, room) => acc + (room.unreadCount > 0 ? 1 : 0),
-    0
-  );
-  const hasUnviewedStories = stories.some(
-    (s) => !s.isMyStatus && !s.isViewed
-  );
+  const user = useAppSelector(selectCurrentUser);
+  const activeRoomId = useAppSelector(selectActiveRoomId);
+  const totalUnreadChats = useAppSelector(selectUnreadChatsCount);
+  const hasUnviewedStories = useAppSelector(selectHasUnviewedStories);
 
   const isChatsRoute = location.pathname === "/";
   const isStatusRoute = location.pathname.startsWith("/status");

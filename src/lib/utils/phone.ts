@@ -1,3 +1,7 @@
+import { APP_DEFAULTS } from "@/lib/constants/app.constants";
+
+const FULL_PHONE_REGEX = /^\d{10,}$/;
+
 export function maskPhoneNumber(phone?: string | null): string {
   if (!phone) return "";
   const trimmed = String(phone).trim();
@@ -7,16 +11,22 @@ export function maskPhoneNumber(phone?: string | null): string {
   return `${maskedPrefix}${lastFour}`;
 }
 
+/** `9876543210` → `+91 9876543210`. Returns an empty string for missing numbers. */
+export function withCountryCode(phone?: string | null): string {
+  const trimmed = phone?.trim();
+  return trimmed ? `${APP_DEFAULTS.COUNTRY_CODE} ${trimmed}` : "";
+}
+
 export function formatDisplayName(name?: string | null, fallbackPhone?: string | null): string {
   const clean = name?.trim();
-  if (clean && !/^\d{10,}$/.test(clean)) {
+  if (clean && !FULL_PHONE_REGEX.test(clean)) {
     return clean;
   }
   const phoneCandidate = clean || fallbackPhone?.trim() || "";
-  if (/^\d{10,}$/.test(phoneCandidate)) {
-    return `+91 ${phoneCandidate.slice(0, 5)} ${phoneCandidate.slice(5)}`;
+  if (FULL_PHONE_REGEX.test(phoneCandidate)) {
+    return `${APP_DEFAULTS.COUNTRY_CODE} ${phoneCandidate.slice(0, 5)} ${phoneCandidate.slice(5)}`;
   }
-  return phoneCandidate || "Unknown User";
+  return phoneCandidate || APP_DEFAULTS.UNKNOWN_USER_LABEL;
 }
 
 export function getInitials(label?: string | null): string {

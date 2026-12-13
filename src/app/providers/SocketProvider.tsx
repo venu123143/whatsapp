@@ -12,6 +12,11 @@ import { toast } from "sonner";
 import { createAuthenticatedSocket } from "@/lib/socket/createSocket";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
+  selectActiveRoomId,
+  selectCurrentUser,
+  selectNotificationsEnabled,
+} from "@/store/selectors";
+import {
   markRoomMessagesSeen,
   receiveIncomingMessage,
   setAllConnections,
@@ -59,9 +64,9 @@ const SocketContext = createContext<SocketContextValue | null>(null);
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
-  const user = useAppSelector((s) => s.auth.user);
-  const activeRoomId = useAppSelector((s) => s.chat.activeRoomId);
-  const notificationsEnabled = useAppSelector((s) => s.ui.notificationsEnabled);
+  const user = useAppSelector(selectCurrentUser);
+  const activeRoomId = useAppSelector(selectActiveRoomId);
+  const notificationsEnabled = useAppSelector(selectNotificationsEnabled);
 
   const [chatSocket, setChatSocket] = useState<Socket | null>(null);
   const [callsSocket, setCallsSocket] = useState<Socket | null>(null);
