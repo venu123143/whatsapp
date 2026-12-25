@@ -6,7 +6,7 @@ import {
   GroupDetailsForm,
   GroupMemberPicker,
 } from "@/features/groups/components/create-group";
-import { CREATE_GROUP_STEPS } from "@/features/groups/constants/groups.constants";
+import { CREATE_GROUP_STEPS } from "@/constants/constant";
 import { useCreateGroupForm } from "@/features/groups/hooks/useCreateGroupForm";
 import { useSideSheet } from "@/hooks/useSideSheet";
 

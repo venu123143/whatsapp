@@ -1,7 +1,7 @@
 import { ShieldIcon } from "lucide-react";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
-import { GROUP_COPY } from "@/features/groups/constants/groups.constants";
+import { GROUP_COPY } from "@/constants/constant";
 import { formatDisplayName, withCountryCode } from "@/lib/utils/phone";
 import type { ChatMember } from "@/types/models";
 

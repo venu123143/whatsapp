@@ -9,7 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatFilterTabs } from "@/features/chat/components/sidebar/ChatFilterTabs";
 import { ChatListItem } from "@/features/chat/components/sidebar/ChatListItem";
 import { ChatSidebarHeader } from "@/features/chat/components/sidebar/ChatSidebarHeader";
-import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
+import { CHAT_UI_CONSTANTS } from "@/constants/constant";
 import { useChatsQuery } from "@/features/chat/hooks/useChatsQuery";
 import { filterChatConnections } from "@/features/chat/utils/chatFilters";
 import { useDebounce } from "@/hooks/useDebounce";

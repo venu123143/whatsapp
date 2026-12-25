@@ -1,5 +1,4 @@
-import { GROUP_COPY } from "@/features/groups/constants/groups.constants";
-import { APP_DEFAULTS } from "@/lib/constants";
+import { GROUP_COPY, APP_DEFAULTS } from "@/constants/constant";
 
 interface InfoAboutCardProps {
   about?: string | null;

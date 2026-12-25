@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { UI_DEFAULTS } from "@/lib/constants/ui.constants";
+import { UI_DEFAULTS } from "@/constants/constant";
 
 interface ListSkeletonProps {
   rows?: number;

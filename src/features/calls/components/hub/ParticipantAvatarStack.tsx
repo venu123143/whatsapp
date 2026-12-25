@@ -1,5 +1,5 @@
 import { UserAvatar } from "@/components/shared/UserAvatar";
-import { CALLS_CONFIG } from "@/features/calls/constants/calls.constants";
+import { CALLS_CONFIG } from "@/constants/constant";
 import { formatDisplayName } from "@/lib/utils/phone";
 import type { CallParticipant } from "@/types/models";
 

@@ -10,7 +10,7 @@ import {
   EditMessageDialog,
   WelcomeEmptyPane,
 } from "@/features/chat/components";
-import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
+import { CHAT_UI_CONSTANTS } from "@/constants/constant";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useAppSelector } from "@/store";
 import { selectActiveConnection } from "@/store/selectors";

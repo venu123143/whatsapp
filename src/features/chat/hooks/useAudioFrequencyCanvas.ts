@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { VOICE_VISUALIZER_CONFIG } from "@/features/chat/constants/chat.constants";
+import { VOICE_VISUALIZER_CONFIG } from "@/constants/constant";
 
 export function useAudioFrequencyCanvas(
   stream: MediaStream | null,

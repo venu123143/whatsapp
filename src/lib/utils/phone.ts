@@ -1,4 +1,4 @@
-import { APP_DEFAULTS } from "@/lib/constants/app.constants";
+import { APP_DEFAULTS } from "@/constants/constant";
 
 const FULL_PHONE_REGEX = /^\d{10,}$/;
 

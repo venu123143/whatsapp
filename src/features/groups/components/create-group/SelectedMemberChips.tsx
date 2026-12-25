@@ -1,7 +1,7 @@
 import { XIcon } from "lucide-react";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
-import { GROUPS_CONFIG } from "@/features/groups/constants/groups.constants";
+import { GROUPS_CONFIG } from "@/constants/constant";
 import { formatDisplayName } from "@/lib/utils/phone";
 import type { User } from "@/types/models";
 

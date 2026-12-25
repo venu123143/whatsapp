@@ -14,7 +14,7 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { AUTH_CONFIG } from "@/features/auth/constants/auth.constants";
+import { AUTH_CONFIG } from "@/constants/constant";
 
 interface OtpVerifyStepProps {
   mobile: string;

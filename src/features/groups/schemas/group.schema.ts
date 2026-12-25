@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GROUP_FORM_LIMITS } from "@/features/groups/constants/groups.constants";
+import { GROUP_FORM_LIMITS } from "@/constants/constant";
 
 export const createGroupSchema = z.object({
   name: z

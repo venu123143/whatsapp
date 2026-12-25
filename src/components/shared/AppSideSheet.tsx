@@ -6,7 +6,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { UI_DEFAULTS } from "@/lib/constants/ui.constants";
+import { UI_DEFAULTS } from "@/constants/constant";
 import { cn } from "@/lib/utils/cn";
 
 interface AppSideSheetProps {

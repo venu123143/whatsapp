@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { INITIAL_STATUS_STORIES } from "@/features/status/constants/status.constants";
+import { INITIAL_STATUS_STORIES } from "@/constants/constant";
 import type { StatusSlide, StatusStory } from "@/types/models";
 
 export interface StatusState {

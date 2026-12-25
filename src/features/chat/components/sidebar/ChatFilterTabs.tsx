@@ -1,4 +1,4 @@
-import { CHAT_FILTER_TABS } from "@/features/chat/constants/chat.constants";
+import { CHAT_FILTER_TABS } from "@/constants/constant";
 import { cn } from "@/lib/utils/cn";
 import type { ChatFilterTab } from "@/store/slices/chatSlice";
 

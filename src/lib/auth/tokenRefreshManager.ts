@@ -9,7 +9,7 @@ import {
   ENV_URLS,
   HTTP_CONFIG,
   TOKEN_CONSTANTS,
-} from "@/lib/constants";
+} from "@/constants/constant";
 import type { User } from "@/types/models";
 
 export interface RefreshTokenResponse {

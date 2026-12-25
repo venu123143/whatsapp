@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LogOutIcon, ShieldAlertIcon } from "lucide-react";
 import { ConfirmAlertDialog } from "@/components/shared/ConfirmAlertDialog";
 import { Button } from "@/components/ui/button";
-import { PROFILE_COPY } from "@/features/profile/constants/profile.constants";
+import { PROFILE_COPY } from "@/constants/constant";
 
 interface ProfileSessionActionsProps {
   isLoggingOutAll: boolean;

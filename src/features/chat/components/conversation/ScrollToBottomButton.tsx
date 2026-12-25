@@ -1,7 +1,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { IconButton } from "@/components/shared/IconButton";
 import { Badge } from "@/components/ui/badge";
-import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
+import { CHAT_UI_CONSTANTS } from "@/constants/constant";
 import { formatCappedCount } from "@/features/chat/utils/messageParser";
 
 interface ScrollToBottomButtonProps {

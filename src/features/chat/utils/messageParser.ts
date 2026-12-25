@@ -1,4 +1,4 @@
-import { CHAT_MESSAGE_MARKERS } from "@/features/chat/constants/chat.constants";
+import { CHAT_MESSAGE_MARKERS } from "@/constants/constant";
 import type { ChatMessage } from "@/types/models";
 
 export type MessageTextToken =

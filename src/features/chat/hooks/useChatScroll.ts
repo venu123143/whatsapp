@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
+import { CHAT_UI_CONSTANTS } from "@/constants/constant";
 import type { ChatMessage } from "@/types/models";
 
 const TOP_LOAD_THRESHOLD_PX = 80;

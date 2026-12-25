@@ -8,7 +8,7 @@ import { IncomingCallBanner, VideoCallOverlay } from "@/features/calls/component
 import { NewChatSheet } from "@/features/contacts";
 import { ContactInfoSheet, CreateGroupSheet } from "@/features/groups";
 import { ProfileSheet } from "@/features/profile";
-import { CAMERA_DIALOG_TITLES } from "@/lib/constants";
+import { CAMERA_DIALOG_TITLES } from "@/constants/constant";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectCameraDialog, selectLightbox } from "@/store/selectors";
 import { closeCameraDialog, closeLightbox } from "@/store/slices/uiSlice";

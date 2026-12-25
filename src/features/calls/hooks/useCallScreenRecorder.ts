@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CALLS_CONFIG } from "@/features/calls/constants/calls.constants";
+import { CALLS_CONFIG } from "@/constants/constant";
 
 export function useCallScreenRecorder() {
   const [isRecordingCall, setIsRecordingCall] = useState(false);

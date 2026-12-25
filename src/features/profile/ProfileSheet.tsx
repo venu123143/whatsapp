@@ -7,13 +7,9 @@ import {
   ProfilePhoneCard,
   ProfileSessionActions,
 } from "@/features/profile/components";
-import {
-  PROFILE_COPY,
-  PROFILE_FIELD_LIMITS,
-} from "@/features/profile/constants/profile.constants";
+import { PROFILE_COPY, PROFILE_FIELD_LIMITS, APP_DEFAULTS } from "@/constants/constant";
 import { useProfileActions } from "@/features/profile/hooks/useProfileActions";
 import { useSideSheet } from "@/hooks/useSideSheet";
-import { APP_DEFAULTS } from "@/lib/constants";
 import { useAppSelector } from "@/store";
 import { selectCurrentUser } from "@/store/selectors";
 import type { User } from "@/types/models";

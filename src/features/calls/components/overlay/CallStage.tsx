@@ -1,5 +1,5 @@
 import { VideoStreamTile } from "@/features/calls/components/overlay/VideoStreamTile";
-import { CALL_LAYOUTS, type CallLayout } from "@/features/calls/constants/calls.constants";
+import { CALL_LAYOUTS, type CallLayout } from "@/constants/constant";
 import { useDraggable } from "@/hooks/useDraggable";
 import { cn } from "@/lib/utils/cn";
 

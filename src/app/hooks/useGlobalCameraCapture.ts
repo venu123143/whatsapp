@@ -2,10 +2,7 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
-import {
-  STATUS_CAPTIONS,
-  STATUS_TOASTS,
-} from "@/features/status/constants/status.constants";
+import { STATUS_CAPTIONS, STATUS_TOASTS } from "@/constants/constant";
 import { usersApi } from "@/lib/api/services/usersApi";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {

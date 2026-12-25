@@ -12,7 +12,7 @@ import {
   refreshAccessToken,
   scheduleProactiveRefresh,
 } from "@/lib/auth/tokenRefreshManager";
-import { ENV_URLS, HTTP_CONFIG, STORAGE_KEYS } from "@/lib/constants";
+import { ENV_URLS, HTTP_CONFIG, STORAGE_KEYS } from "@/constants/constant";
 
 export const API_BASE_URL = ENV_URLS.API_BASE;
 export const SESSION_EXPIRED_EVENT = HTTP_CONFIG.SESSION_EXPIRED_EVENT;

@@ -8,7 +8,7 @@ import {
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { DeliveryTick } from "@/features/chat/components/message/DeliveryTick";
-import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
+import { CHAT_UI_CONSTANTS } from "@/constants/constant";
 import {
   formatCappedCount,
   isDeletedChatMessage,

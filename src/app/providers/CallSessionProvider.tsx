@@ -9,8 +9,7 @@ import React, {
 } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
-import { SOCKET_EVENTS } from "@/lib/constants";
-import { RTC_CONFIG } from "@/lib/constants/rtcConfig";
+import { SOCKET_EVENTS, RTC_CONFIG } from "@/constants/constant";
 import { queryClient } from "@/lib/query/queryClient";
 import { queryKeys } from "@/lib/query/queryKeys";
 import { formatCallDuration } from "@/lib/utils/date";

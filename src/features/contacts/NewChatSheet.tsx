@@ -9,10 +9,7 @@ import {
   AlphabeticalContactList,
   NewGroupShortcut,
 } from "@/features/contacts/components";
-import {
-  CONTACTS_CONFIG,
-  CONTACTS_COPY,
-} from "@/features/contacts/constants/contacts.constants";
+import { CONTACTS_CONFIG, CONTACTS_COPY } from "@/constants/constant";
 import { useDirectoryUsers } from "@/features/contacts/hooks/useDirectoryUsers";
 import { useOpenDirectChat } from "@/features/contacts/hooks/useOpenDirectChat";
 import { useSideSheet } from "@/hooks/useSideSheet";

@@ -18,7 +18,7 @@ import {
   removeCachedRoomMessage,
   upsertCachedRoomMessage,
 } from "@/features/chat/utils/chatMessageCache";
-import { ENV_URLS, SOCKET_EVENTS } from "@/lib/constants";
+import { ENV_URLS, SOCKET_EVENTS } from "@/constants/constant";
 import { queryClient } from "@/lib/query/queryClient";
 import { queryKeys } from "@/lib/query/queryKeys";
 import { createAuthenticatedSocket } from "@/lib/socket/createSocket";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AUTH_CONFIG } from "@/features/auth/constants/auth.constants";
+import { AUTH_CONFIG } from "@/constants/constant";
 import {
   mobileNumberSchema,
   otpCodeSchema,

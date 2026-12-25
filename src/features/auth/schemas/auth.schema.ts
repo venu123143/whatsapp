@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AUTH_CONFIG } from "@/features/auth/constants/auth.constants";
+import { AUTH_CONFIG } from "@/constants/constant";
 
 export const mobileNumberSchema = z
   .string()

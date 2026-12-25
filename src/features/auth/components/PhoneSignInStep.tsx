@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AUTH_CONFIG } from "@/features/auth/constants/auth.constants";
+import { AUTH_CONFIG } from "@/constants/constant";
 
 interface PhoneSignInStepProps {
   mobile: string;

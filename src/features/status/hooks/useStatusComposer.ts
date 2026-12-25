@@ -1,11 +1,7 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
-import {
-  STATUS_CAPTIONS,
-  STATUS_TOASTS,
-} from "@/features/status/constants/status.constants";
+import { STATUS_CAPTIONS, STATUS_TOASTS, MEDIA_LIMITS } from "@/constants/constant";
 import { useFilePicker } from "@/hooks/useFilePicker";
-import { MEDIA_LIMITS } from "@/lib/constants";
 import { compressImageToDataUrl } from "@/lib/utils/file";
 import { useAppDispatch } from "@/store";
 import { addMyStatusSlide } from "@/store/slices/statusSlice";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
-import { WAVESURFER_DEFAULTS } from "@/lib/constants";
+import { WAVESURFER_DEFAULTS } from "@/constants/constant";
 
 type PlaybackRate = (typeof WAVESURFER_DEFAULTS.PLAYBACK_RATES)[number];
 

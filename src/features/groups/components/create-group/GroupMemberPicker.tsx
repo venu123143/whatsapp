@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { SheetFooter } from "@/components/ui/sheet";
 import { ContactListItem } from "@/features/contacts/components/ContactListItem";
 import { SelectedMemberChips } from "@/features/groups/components/create-group/SelectedMemberChips";
-import { GROUP_COPY, GROUPS_CONFIG } from "@/features/groups/constants/groups.constants";
+import { GROUP_COPY, GROUPS_CONFIG } from "@/constants/constant";
 import { cn } from "@/lib/utils/cn";
 import { formatDisplayName } from "@/lib/utils/phone";
 import type { User } from "@/types/models";

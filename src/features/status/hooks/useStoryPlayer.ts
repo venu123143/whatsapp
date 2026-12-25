@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { STATUS_PLAYER_CONFIG } from "@/features/status/constants/status.constants";
+import { STATUS_PLAYER_CONFIG } from "@/constants/constant";
 import { useAppDispatch } from "@/store";
 import { markStoryViewed } from "@/store/slices/statusSlice";
 import type { StatusStory } from "@/types/models";

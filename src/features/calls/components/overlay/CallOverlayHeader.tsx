@@ -9,11 +9,7 @@ import {
 import { IconButton } from "@/components/shared/IconButton";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  CALL_LAYOUT_OPTIONS,
-  CALL_LAYOUTS,
-  type CallLayout,
-} from "@/features/calls/constants/calls.constants";
+import { CALL_LAYOUT_OPTIONS, CALL_LAYOUTS, type CallLayout } from "@/constants/constant";
 import { formatDurationClock } from "@/lib/utils/date";
 
 const LAYOUT_ICONS = {

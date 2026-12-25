@@ -1,12 +1,8 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
-import {
-  CREATE_GROUP_STEPS,
-  type CreateGroupStep,
-} from "@/features/groups/constants/groups.constants";
+import { CREATE_GROUP_STEPS, type CreateGroupStep, MEDIA_LIMITS } from "@/constants/constant";
 import { createGroupSchema } from "@/features/groups/schemas/group.schema";
-import { MEDIA_LIMITS } from "@/lib/constants";
 import { compressImageToDataUrl } from "@/lib/utils/file";
 import type { User } from "@/types/models";
 

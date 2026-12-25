@@ -4,10 +4,7 @@ import {
   ShieldCheckIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import {
-  AUTH_CONFIG,
-  AUTH_FEATURE_HIGHLIGHTS,
-} from "@/features/auth/constants/auth.constants";
+import { AUTH_CONFIG, AUTH_FEATURE_HIGHLIGHTS } from "@/constants/constant";
 
 export function AuthBrandShowcase() {
   return (

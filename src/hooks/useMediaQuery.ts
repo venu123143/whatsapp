@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BREAKPOINTS } from "@/lib/constants";
+import { BREAKPOINTS } from "@/constants/constant";
 
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState<boolean>(() => {

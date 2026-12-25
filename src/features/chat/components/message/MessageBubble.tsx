@@ -14,7 +14,7 @@ import {
 } from "@/features/chat/components/message/MessageActionsMenu";
 import { QuotedReplyPreview } from "@/features/chat/components/message/QuotedReplyPreview";
 import { isDeletedChatMessage } from "@/features/chat/utils/messageParser";
-import { getSenderColorClass } from "@/lib/constants";
+import { getSenderColorClass } from "@/constants/constant";
 import { cn } from "@/lib/utils/cn";
 import { formatMessageTime } from "@/lib/utils/date";
 import { formatDisplayName } from "@/lib/utils/phone";

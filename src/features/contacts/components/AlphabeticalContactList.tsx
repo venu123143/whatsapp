@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Loader2Icon } from "lucide-react";
 import { ContactListItem } from "@/features/contacts/components/ContactListItem";
-import { APP_DEFAULTS } from "@/lib/constants";
+import { APP_DEFAULTS } from "@/constants/constant";
 import { formatDisplayName } from "@/lib/utils/phone";
 import { groupUsersByInitial } from "@/lib/utils/user";
 import type { User } from "@/types/models";

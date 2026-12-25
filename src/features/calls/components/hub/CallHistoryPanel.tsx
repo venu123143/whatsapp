@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CALLS_CONFIG } from "@/features/calls/constants/calls.constants";
+import { CALLS_CONFIG } from "@/constants/constant";
 import {
   formatCallDuration,
   formatSidebarTimestamp,

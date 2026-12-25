@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
 import { usersApi } from "@/lib/api/services/usersApi";
-import { MEDIA_LIMITS } from "@/lib/constants";
+import { MEDIA_LIMITS } from "@/constants/constant";
 import { blobToBase64, compressImageToDataUrl } from "@/lib/utils/file";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectCurrentUser, selectReplyingTo } from "@/store/selectors";

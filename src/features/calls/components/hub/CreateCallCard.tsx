@@ -24,7 +24,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CALLS_CONFIG } from "@/features/calls/constants/calls.constants";
+import { CALLS_CONFIG } from "@/constants/constant";
 import { useCreateCallMutation } from "@/features/calls/hooks/useCallsQueries";
 
 export function CreateCallCard() {

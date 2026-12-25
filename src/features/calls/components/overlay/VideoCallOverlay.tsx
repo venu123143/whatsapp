@@ -4,11 +4,7 @@ import { CallControlsBar } from "@/features/calls/components/overlay/CallControl
 import { CallOverlayHeader } from "@/features/calls/components/overlay/CallOverlayHeader";
 import { CallStage } from "@/features/calls/components/overlay/CallStage";
 import { InCallChatSheet } from "@/features/calls/components/overlay/InCallChatSheet";
-import {
-  CALL_LAYOUTS,
-  CALLS_CONFIG,
-  type CallLayout,
-} from "@/features/calls/constants/calls.constants";
+import { CALL_LAYOUTS, CALLS_CONFIG, type CallLayout } from "@/constants/constant";
 import { useCallScreenRecorder } from "@/features/calls/hooks/useCallScreenRecorder";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import { useFullscreen } from "@/hooks/useFullscreen";

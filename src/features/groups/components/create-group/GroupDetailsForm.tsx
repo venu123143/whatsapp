@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { SheetFooter } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { GroupAvatarPicker } from "@/features/groups/components/create-group/GroupAvatarPicker";
-import { GROUP_FORM_LIMITS } from "@/features/groups/constants/groups.constants";
+import { GROUP_FORM_LIMITS } from "@/constants/constant";
 import { formatDisplayName } from "@/lib/utils/phone";
 import type { User } from "@/types/models";
 

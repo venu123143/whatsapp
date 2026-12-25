@@ -14,7 +14,7 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { CALLS_CONFIG } from "@/features/calls/constants/calls.constants";
+import { CALLS_CONFIG } from "@/constants/constant";
 import type { CallRecord } from "@/types/models";
 
 interface JoinCallPinDialogProps {

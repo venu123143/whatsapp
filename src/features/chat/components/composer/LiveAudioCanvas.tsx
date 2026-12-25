@@ -1,4 +1,4 @@
-import { VOICE_VISUALIZER_CONFIG } from "@/features/chat/constants/chat.constants";
+import { VOICE_VISUALIZER_CONFIG } from "@/constants/constant";
 import { useAudioFrequencyCanvas } from "@/features/chat/hooks/useAudioFrequencyCanvas";
 
 interface LiveAudioCanvasProps {

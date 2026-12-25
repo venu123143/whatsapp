@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CONTACTS_CONFIG } from "@/features/contacts/constants/contacts.constants";
+import { CONTACTS_CONFIG } from "@/constants/constant";
 import { useDebounce } from "@/hooks/useDebounce";
 import { usersApi } from "@/lib/api/services/usersApi";
 import { queryKeys } from "@/lib/query/queryKeys";

@@ -1,5 +1,5 @@
 import { FormattedMessageText } from "@/features/chat/components/message/FormattedMessageText";
-import { CHAT_MESSAGE_MARKERS } from "@/features/chat/constants/chat.constants";
+import { CHAT_MESSAGE_MARKERS } from "@/constants/constant";
 import type { ChatMessage } from "@/types/models";
 
 interface ImageMessageContentProps {

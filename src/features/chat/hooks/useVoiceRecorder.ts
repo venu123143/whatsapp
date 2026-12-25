@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
-import { VOICE_VISUALIZER_CONFIG } from "@/features/chat/constants/chat.constants";
+import { VOICE_VISUALIZER_CONFIG } from "@/constants/constant";
 import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
 import { blobToBase64 } from "@/lib/utils/file";
 import { useAppDispatch, useAppSelector } from "@/store";
