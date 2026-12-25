@@ -12,18 +12,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { MEDIA_LIMITS } from "@/constants/constant";
 
 interface AttachmentMenuPopoverProps {
   isUploading: boolean;
-  onSelectPhotos: (files: File[]) => void;
-  onSelectDocument: (file: File | undefined) => void;
+  onSelectFiles: (files: File[]) => void;
   onOpenCamera: () => void;
 }
 
 export function AttachmentMenuPopover({
   isUploading,
-  onSelectPhotos,
-  onSelectDocument,
+  onSelectFiles,
   onOpenCamera,
 }: AttachmentMenuPopoverProps) {
   const [open, setOpen] = useState(false);
@@ -42,18 +41,20 @@ export function AttachmentMenuPopover({
           const files = Array.from(e.target.files ?? []);
           e.target.value = "";
           setOpen(false);
-          onSelectPhotos(files);
+          onSelectFiles(files);
         }}
       />
       <input
         ref={docInputRef}
         type="file"
+        accept={MEDIA_LIMITS.FILE_ACCEPT}
+        multiple
         className="hidden"
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          const files = Array.from(e.target.files ?? []);
           e.target.value = "";
           setOpen(false);
-          onSelectDocument(file);
+          onSelectFiles(files);
         }}
       />
 
@@ -103,10 +104,15 @@ export function AttachmentMenuPopover({
               onClick={() => docInputRef.current?.click()}
               className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-accent transition-colors cursor-pointer text-left"
             >
-              <div className="flex size-8 items-center justify-center rounded-lg bg-violet-500/15 text-violet-500">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-500">
                 <FileTextIcon className="size-4" />
               </div>
-              <span className="font-medium">Document</span>
+              <div className="min-w-0">
+                <span className="block font-medium leading-tight">Document / Media</span>
+                <span className="block text-[11px] text-muted-foreground">
+                  PDF, Word, Audio &amp; more · {MEDIA_LIMITS.MAX_DOCUMENT_LABEL}
+                </span>
+              </div>
             </button>
           </div>
         </PopoverContent>

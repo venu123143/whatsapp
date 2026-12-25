@@ -139,7 +139,7 @@ export function ChatConversationPane({
                 description={
                   inChatSearch
                     ? `No messages contain "${inChatSearch}".`
-                    : "Send a message, photo, or voice note below."
+                    : "Send a message, photo, document, audio, or video below."
                 }
                 className="rounded-2xl border bg-card/85 backdrop-blur-xs py-8"
               />

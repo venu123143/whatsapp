@@ -134,8 +134,8 @@ export function MessageBubble({
                 message={message}
                 recipientOnline={recipientOnline}
               />
-            ) : message.msgType === "file" ? (
-              <FileMessageCard message={message} />
+            ) : message.msgType === "file" || (message.msgType === "video" && message.file) ? (
+              <FileMessageCard message={message} isOutgoing={isOutgoing} />
             ) : (
               <FormattedMessageText
                 text={message.message}

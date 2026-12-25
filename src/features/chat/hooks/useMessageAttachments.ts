@@ -5,7 +5,12 @@ import type { PendingAttachmentItem } from "@/components/shared/MediaPreviewStri
 import { MEDIA_LIMITS } from "@/constants/constant";
 import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
 import { useFileUpload } from "@/hooks/useFileUpload";
-import { isImageFile, revokeObjectUrlSafe } from "@/lib/utils/file";
+import {
+  getFileDescriptor,
+  isSupportedFile,
+  resolveMessageType,
+  revokeObjectUrlSafe,
+} from "@/lib/utils/file";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectCurrentUser, selectReplyingTo } from "@/store/selectors";
 import { setReplyingTo } from "@/store/slices/chatSlice";
@@ -32,7 +37,6 @@ export function useMessageAttachments(connection: ChatConnection) {
     setPendingAttachments([]);
   }, []);
 
-  // Clear previews if user switches conversations or unmounts
   useEffect(() => {
     return () => {
       pendingRef.current.forEach((item) => revokeObjectUrlSafe(item.previewUrl));
@@ -43,8 +47,12 @@ export function useMessageAttachments(connection: ChatConnection) {
     if (files.length === 0) return;
 
     const validFiles = files.filter((file) => {
-      if (!isImageFile(file) && file.size > MEDIA_LIMITS.MAX_DOCUMENT_BYTES) {
-        toast.error(`"${file.name}" exceeds the 5 MB limit`);
+      if (!isSupportedFile(file)) {
+        toast.error(`"${file.name}" is an unsupported file type.`);
+        return false;
+      }
+      if (file.size > MEDIA_LIMITS.MAX_DOCUMENT_BYTES) {
+        toast.error(`"${file.name}" exceeds the ${MEDIA_LIMITS.MAX_DOCUMENT_LABEL} limit`);
         return false;
       }
       return true;
@@ -60,26 +68,18 @@ export function useMessageAttachments(connection: ChatConnection) {
       const nextItems: PendingAttachmentItem[] = validFiles
         .slice(0, remainingSlots)
         .map((file) => {
-          const isImg = isImageFile(file);
+          const descriptor = getFileDescriptor({ file });
           return {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             file,
-            kind: isImg ? "image" : "file",
-            previewUrl: isImg ? URL.createObjectURL(file) : null,
+            descriptor,
+            msgType: resolveMessageType(descriptor),
+            previewUrl: descriptor.isPreviewableFullscreen ? URL.createObjectURL(file) : null,
           };
         });
       return [...prev, ...nextItems];
     });
   }, []);
-
-  const stagePhotoFiles = useCallback((files: File[]) => stageFiles(files), [stageFiles]);
-
-  const stageDocumentFile = useCallback(
-    (file: File | undefined) => {
-      if (file) stageFiles([file]);
-    },
-    [stageFiles]
-  );
 
   const removePendingAttachment = useCallback((id: string) => {
     setPendingAttachments((prev) => {
@@ -101,18 +101,19 @@ export function useMessageAttachments(connection: ChatConnection) {
 
       uploaded.forEach((result, idx) => {
         const source = pendingAttachments[idx];
-        const isImg = source ? source.kind === "image" : true;
+        const msgType = source?.msgType ?? "file";
+        const isImg = msgType === "image";
         const text = isImg
           ? !captionConsumed && cleanCaption
             ? ((captionConsumed = true), cleanCaption)
             : undefined
-          : source?.file.name ?? "Attachment";
+          : source?.file.name ?? result.originalName ?? "Attachment";
 
         sendChatMessage(
           createOptimisticChatMessage({
             connection,
             sender: user,
-            msgType: isImg ? "image" : "file",
+            msgType,
             text,
             file: result.url,
             replyingTo: idx === 0 ? replyingTo : null,
@@ -132,8 +133,7 @@ export function useMessageAttachments(connection: ChatConnection) {
   return {
     isUploadingMedia,
     pendingAttachments,
-    uploadPhotoFiles: stagePhotoFiles,
-    uploadDocumentFile: stageDocumentFile,
+    stageFiles,
     removePendingAttachment,
     clearPendingAttachments,
     uploadAndSendPending,

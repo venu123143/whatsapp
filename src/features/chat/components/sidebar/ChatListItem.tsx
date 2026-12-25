@@ -1,5 +1,8 @@
 import {
   BanIcon,
+  FileAudioIcon,
+  FileTextIcon,
+  FileVideoIcon,
   ImageIcon,
   MicIcon,
   PhoneIncomingIcon,
@@ -10,9 +13,11 @@ import { CHAT_MESSAGE_MARKERS, CHAT_UI_CONSTANTS } from "@/constants/constant";
 import {
   formatCappedCount,
   isDeletedChatMessage,
+  truncateText,
 } from "@/features/chat/utils/messageParser";
 import { cn } from "@/lib/utils/cn";
 import { formatSidebarTimestamp } from "@/lib/utils/date";
+import { getFileDescriptor, getFileExtension, hasKnownFileMatch } from "@/lib/utils/file";
 import { formatDisplayName } from "@/lib/utils/phone";
 import { useAppSelector } from "@/store";
 import { selectTypingByRoom } from "@/store/selectors";
@@ -67,7 +72,32 @@ function LastMessagePreview({
     );
   }
 
-  return <span className="truncate">{lastMessage.message}</span>;
+  const trimmed = lastMessage.message?.trim() ?? "";
+  if (trimmed && !/\s/.test(trimmed) && getFileExtension(trimmed) && hasKnownFileMatch({ name: trimmed })) {
+    const desc = getFileDescriptor({ name: trimmed });
+    const FileIcon =
+      desc.kind === "audio"
+        ? FileAudioIcon
+        : desc.kind === "video"
+        ? FileVideoIcon
+        : desc.kind === "image"
+        ? ImageIcon
+        : FileTextIcon;
+    return (
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+        <FileIcon className={cn("size-3.5 shrink-0", desc.iconColorClass)} />
+        <span className="truncate">
+          {truncateText(trimmed, CHAT_UI_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH)}
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="block truncate">
+      {truncateText(lastMessage.message, CHAT_UI_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH)}
+    </span>
+  );
 }
 
 export function ChatListItem({
@@ -87,7 +117,7 @@ export function ChatListItem({
       type="button"
       onClick={() => onSelect(connection)}
       className={cn(
-        "group relative w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer outline-none focus-visible:bg-accent/70",
+        "group relative w-full min-w-0 overflow-hidden flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer outline-none focus-visible:bg-accent/70",
         isActive ? "bg-accent text-accent-foreground" : "hover:bg-muted/65"
       )}
     >
@@ -99,9 +129,9 @@ export function ChatListItem({
         isOnline={!isGroup && Boolean(connection.online_status)}
       />
 
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="truncate text-[15px] font-medium leading-snug text-foreground">
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <h3 className="min-w-0 truncate text-[15px] font-medium leading-snug text-foreground">
             {displayName}
           </h3>
           <span
@@ -116,16 +146,14 @@ export function ChatListItem({
           </span>
         </div>
 
-        <div className="mt-0.5 flex items-center justify-between gap-2">
-          <div className="min-w-0 flex items-center gap-1 text-xs text-muted-foreground truncate">
+        <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1 overflow-hidden text-xs text-muted-foreground">
             {isTyping ? (
-              <span className="text-emerald-500 font-medium truncate">
+              <span className="block truncate text-emerald-500 font-medium">
                 typing...
               </span>
             ) : (
-              <div className="truncate">
-                <LastMessagePreview lastMessage={lastMsg} isGroup={isGroup} />
-              </div>
+              <LastMessagePreview lastMessage={lastMsg} isGroup={isGroup} />
             )}
           </div>
 

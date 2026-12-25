@@ -12,6 +12,10 @@ export interface UploadedS3Image {
   filename: string;
   url: string;
   key?: string;
+  mimetype?: string;
+  size?: number;
+  originalName?: string;
+  category?: string;
 }
 
 export interface UploadS3Response {

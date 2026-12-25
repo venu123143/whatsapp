@@ -27,6 +27,20 @@ export function formatCappedCount(count: number, cap: number): string {
   return count > cap ? `${cap}+` : String(count);
 }
 
+/**
+ * Collapses newlines/excess whitespace into a single line and truncates cleanly
+ * at `maxLength` characters with an ellipsis suffix.
+ */
+export function truncateText(
+  text: string,
+  maxLength: number,
+  suffix = "..."
+): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (normalized.length <= maxLength) return normalized;
+  return `${normalized.slice(0, maxLength).trimEnd()}${suffix}`;
+}
+
 function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

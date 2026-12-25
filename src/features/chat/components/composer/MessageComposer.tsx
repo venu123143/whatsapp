@@ -48,8 +48,7 @@ export function MessageComposer({
   const {
     isUploadingMedia,
     pendingAttachments,
-    uploadPhotoFiles,
-    uploadDocumentFile,
+    stageFiles,
     removePendingAttachment,
     clearPendingAttachments,
     uploadAndSendPending,
@@ -92,15 +91,18 @@ export function MessageComposer({
     }, TYPING_STOP_DELAY_MS);
   };
 
-  const handlePreviewPendingImage = (clicked: PendingAttachmentItem) => {
+  const handlePreviewPendingItem = (clicked: PendingAttachmentItem) => {
     const previewable = pendingAttachments.filter(
-      (item) => item.kind === "image" && Boolean(item.previewUrl)
+      (item) => item.descriptor.isPreviewableFullscreen && Boolean(item.previewUrl)
     );
     const index = previewable.findIndex((item) => item.id === clicked.id);
     dispatch(
       openLightbox({
         items: previewable.map((item) => ({
           url: item.previewUrl as string,
+          previewMode: item.descriptor.previewMode,
+          fileName: item.file.name,
+          mimeType: item.file.type,
           caption: item.file.name,
         })),
         initialIndex: index >= 0 ? index : 0,
@@ -164,7 +166,7 @@ export function MessageComposer({
         isUploading={isUploadingMedia}
         onRemove={removePendingAttachment}
         onClearAll={clearPendingAttachments}
-        onPreviewImage={handlePreviewPendingImage}
+        onPreviewItem={handlePreviewPendingItem}
       />
 
       <div className="flex items-end gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5">
@@ -174,8 +176,7 @@ export function MessageComposer({
 
         <AttachmentMenuPopover
           isUploading={isUploadingMedia}
-          onSelectPhotos={uploadPhotoFiles}
-          onSelectDocument={uploadDocumentFile}
+          onSelectFiles={stageFiles}
           onOpenCamera={() => dispatch(openCameraDialog("chat"))}
         />
 

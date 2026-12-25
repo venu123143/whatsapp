@@ -1,8 +1,28 @@
+import {
+  DEFAULT_FILE_TYPE_META,
+  FILE_TYPE_REGISTRY,
+  type FileKind,
+  type FilePreviewMode,
+} from "@/constants/constant";
+import type { MessageType } from "@/types/models";
+
 /**
- * Client-side file & image helpers.
- * Strictly avoids base64 / data URLs: compresses to a real `File` (Blob) for S3 upload
+ * Client-side generic file & media helpers driven by `FILE_TYPE_REGISTRY`.
+ * Strictly avoids base64 / data URLs: compresses images to real `File` (Blob) for upload
  * and uses `URL.createObjectURL` for instant local previews (always revoke after use).
  */
+
+export interface FileDescriptor {
+  kind: FileKind;
+  previewMode: FilePreviewMode;
+  label: string;
+  sublabel: string;
+  badgeClass: string;
+  iconColorClass: string;
+  ext: string;
+  isPreviewableInline: boolean;
+  isPreviewableFullscreen: boolean;
+}
 
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -12,8 +32,118 @@ export function formatFileSize(bytes: number): string {
   return `${value < 10 && idx > 0 ? value.toFixed(1) : Math.round(value)} ${units[idx]}`;
 }
 
+export function getFileExtension(nameOrUrl?: string | null): string {
+  if (!nameOrUrl) return "";
+  const clean = nameOrUrl.split(/[?#]/)[0]?.trim() ?? "";
+  const lastDot = clean.lastIndexOf(".");
+  if (lastDot === -1 || lastDot === clean.length - 1) return "";
+  return clean.slice(lastDot).toLowerCase();
+}
+
+export function getFileDescriptor(input: {
+  file?: File;
+  name?: string | null;
+  url?: string | null;
+  mimeType?: string | null;
+}): FileDescriptor {
+  const mime = (input.mimeType ?? input.file?.type ?? "").trim().toLowerCase();
+  const ext = getFileExtension(input.name ?? input.file?.name) || getFileExtension(input.url);
+
+  const matched =
+    (mime ? FILE_TYPE_REGISTRY.find((entry) => entry.mimes.includes(mime)) : undefined) ??
+    (ext ? FILE_TYPE_REGISTRY.find((entry) => entry.extensions.includes(ext)) : undefined) ??
+    (mime
+      ? FILE_TYPE_REGISTRY.find((entry) =>
+          entry.mimePrefixes?.some((prefix) => mime.startsWith(prefix))
+        )
+      : undefined);
+
+  const meta = matched ?? DEFAULT_FILE_TYPE_META;
+  const extLabel = ext ? ext.slice(1).toUpperCase().slice(0, 5) : meta.label;
+
+  return {
+    kind: meta.kind,
+    previewMode: meta.previewMode,
+    label: matched?.kind === "document" && matched.previewMode === "none" ? extLabel : meta.label,
+    sublabel: meta.sublabel,
+    badgeClass: meta.badgeClass,
+    iconColorClass: meta.iconColorClass,
+    ext,
+    isPreviewableInline: meta.previewMode !== "none" && meta.previewMode !== "image",
+    isPreviewableFullscreen: meta.previewMode !== "none",
+  };
+}
+
+export function hasKnownFileMatch(input: {
+  file?: File;
+  name?: string | null;
+  url?: string | null;
+  mimeType?: string | null;
+}): boolean {
+  const mime = (input.mimeType ?? input.file?.type ?? "").trim().toLowerCase();
+  const ext = getFileExtension(input.name ?? input.file?.name) || getFileExtension(input.url);
+  if (!mime && !ext) return false;
+  return FILE_TYPE_REGISTRY.some(
+    (entry) =>
+      (mime && entry.mimes.includes(mime)) ||
+      (ext && entry.extensions.includes(ext)) ||
+      (mime && entry.mimePrefixes?.some((prefix) => mime.startsWith(prefix)))
+  );
+}
+
+export function isSupportedFile(
+  file: File,
+  allowedKinds?: readonly FileKind[]
+): boolean {
+  if (!hasKnownFileMatch({ file })) return false;
+  if (!allowedKinds?.length) return true;
+  return allowedKinds.includes(getFileDescriptor({ file }).kind);
+}
+
 export function isImageFile(file: File): boolean {
-  return file.type.startsWith("image/");
+  return getFileDescriptor({ file }).kind === "image";
+}
+
+export function resolveMessageType(
+  descriptor: Pick<FileDescriptor, "kind">
+): Exclude<MessageType, "notification" | "text"> {
+  if (descriptor.kind === "image") return "image";
+  if (descriptor.kind === "audio") return "audio";
+  if (descriptor.kind === "video") return "video";
+  return "file";
+}
+
+/**
+ * Triggers a real file download even for cross-origin S3/R2 URLs served with
+ * Content-Disposition: inline. Falls back to opening in a new tab if CORS blocks fetch.
+ */
+export async function downloadFile(url: string, fileName?: string): Promise<void> {
+  const resolvedName = fileName?.trim() || `whatsapp-file-${Date.now()}`;
+  if (url.startsWith("blob:")) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = resolvedName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    return;
+  }
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = resolvedName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }
 
 export function compressImageToFile(

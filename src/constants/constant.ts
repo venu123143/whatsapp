@@ -161,8 +161,135 @@ export const SOCKET_EVENTS = {
 /* Media, Audio & Responsive Breakpoints                                      */
 /* -------------------------------------------------------------------------- */
 
+export type FileKind = "image" | "audio" | "video" | "document";
+export type FilePreviewMode = "image" | "iframe" | "audio" | "video" | "none";
+
+export interface FileTypeMeta {
+  kind: FileKind;
+  previewMode: FilePreviewMode;
+  label: string;
+  sublabel: string;
+  badgeClass: string;
+  iconColorClass: string;
+  mimePrefixes?: readonly string[];
+  mimes: readonly string[];
+  extensions: readonly string[];
+}
+
+export const FILE_TYPE_REGISTRY: readonly FileTypeMeta[] = [
+  {
+    kind: "image",
+    previewMode: "image",
+    label: "IMG",
+    sublabel: "Image",
+    badgeClass: "bg-sky-500/20 text-sky-600 dark:text-sky-400 ring-sky-500/25",
+    iconColorClass: "text-sky-500",
+    mimePrefixes: ["image/"],
+    mimes: ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"],
+    extensions: [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".avif", ".bmp"],
+  },
+  {
+    kind: "document",
+    previewMode: "iframe",
+    label: "PDF",
+    sublabel: "PDF Document",
+    badgeClass: "bg-rose-500/20 text-rose-600 dark:text-rose-400 ring-rose-500/25",
+    iconColorClass: "text-rose-500",
+    mimes: ["application/pdf"],
+    extensions: [".pdf"],
+  },
+  {
+    kind: "document",
+    previewMode: "none",
+    label: "DOC",
+    sublabel: "Word Document",
+    badgeClass: "bg-blue-500/20 text-blue-600 dark:text-blue-400 ring-blue-500/25",
+    iconColorClass: "text-blue-500",
+    mimes: [
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.oasis.opendocument.text",
+      "application/rtf",
+    ],
+    extensions: [".doc", ".docx", ".odt", ".rtf"],
+  },
+  {
+    kind: "document",
+    previewMode: "none",
+    label: "XLS",
+    sublabel: "Spreadsheet",
+    badgeClass: "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 ring-emerald-500/25",
+    iconColorClass: "text-emerald-500",
+    mimes: [
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "text/csv",
+    ],
+    extensions: [".xls", ".xlsx", ".csv"],
+  },
+  {
+    kind: "document",
+    previewMode: "none",
+    label: "PPT",
+    sublabel: "Presentation",
+    badgeClass: "bg-amber-500/20 text-amber-600 dark:text-amber-400 ring-amber-500/25",
+    iconColorClass: "text-amber-500",
+    mimes: [
+      "application/vnd.ms-powerpoint",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ],
+    extensions: [".ppt", ".pptx"],
+  },
+  {
+    kind: "document",
+    previewMode: "iframe",
+    label: "TXT",
+    sublabel: "Text Document",
+    badgeClass: "bg-slate-500/20 text-slate-600 dark:text-slate-300 ring-slate-500/25",
+    iconColorClass: "text-slate-500",
+    mimes: ["text/plain"],
+    extensions: [".txt", ".md"],
+  },
+  {
+    kind: "audio",
+    previewMode: "audio",
+    label: "AUDIO",
+    sublabel: "Audio File",
+    badgeClass: "bg-violet-500/20 text-violet-600 dark:text-violet-400 ring-violet-500/25",
+    iconColorClass: "text-violet-500",
+    mimePrefixes: ["audio/"],
+    mimes: ["audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4", "audio/aac", "audio/webm", "audio/flac"],
+    extensions: [".mp3", ".wav", ".ogg", ".opus", ".m4a", ".aac", ".flac", ".weba"],
+  },
+  {
+    kind: "video",
+    previewMode: "video",
+    label: "VIDEO",
+    sublabel: "Video File",
+    badgeClass: "bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 ring-indigo-500/25",
+    iconColorClass: "text-indigo-500",
+    mimePrefixes: ["video/"],
+    mimes: ["video/mp4", "video/webm", "video/quicktime"],
+    extensions: [".mp4", ".webm", ".mov", ".m4v", ".mkv", ".avi"],
+  },
+] as const;
+
+export const DEFAULT_FILE_TYPE_META: Omit<FileTypeMeta, "mimes" | "extensions"> = {
+  kind: "document",
+  previewMode: "none",
+  label: "FILE",
+  sublabel: "Attachment",
+  badgeClass: "bg-primary/15 text-primary ring-primary/25",
+  iconColorClass: "text-primary",
+};
+
 export const MEDIA_LIMITS = {
-  MAX_DOCUMENT_BYTES: 5 * 1024 * 1024,
+  MAX_DOCUMENT_BYTES: 12 * 1024 * 1024,
+  MAX_DOCUMENT_LABEL: "12 MB",
+  FILE_ACCEPT: FILE_TYPE_REGISTRY.flatMap((entry) => [
+    ...entry.extensions,
+    ...(entry.mimePrefixes?.map((p) => `${p}*`) ?? entry.mimes),
+  ]).join(","),
   MAX_S3_BATCH_IMAGES: 5,
   IMAGE_MAX_DIMENSION_PX: 1440,
   GROUP_AVATAR_MAX_DIMENSION_PX: 512,
@@ -257,6 +384,7 @@ export const CHAT_UI_CONSTANTS = {
   SEARCH_DEBOUNCE_MS: UI_DEFAULTS.SEARCH_DEBOUNCE_MS,
   SIDEBAR_SKELETON_ROWS: 8,
   UNREAD_BADGE_CAP: 99,
+  LAST_MESSAGE_PREVIEW_MAX_LENGTH: 100,
   EMOJI_PICKER_WIDTH: 320,
   EMOJI_PICKER_HEIGHT: 390,
   RESIZABLE_LAYOUT: {
