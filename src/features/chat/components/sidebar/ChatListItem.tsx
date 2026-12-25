@@ -75,7 +75,12 @@ function LastMessagePreview({
   }
 
   const trimmed = lastMessage.message?.trim() ?? "";
-  if (trimmed && !/\s/.test(trimmed) && getFileExtension(trimmed) && hasKnownFileMatch({ name: trimmed })) {
+  if (
+    trimmed &&
+    !/\s/.test(trimmed) &&
+    (getFileExtension(trimmed) || /^(README|LICENSE|CHANGELOG)$/.test(trimmed)) &&
+    hasKnownFileMatch({ name: trimmed })
+  ) {
     const desc = getFileDescriptor({ name: trimmed });
     const FileIcon =
       desc.kind === "audio"

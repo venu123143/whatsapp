@@ -9,6 +9,7 @@ import {
   FileVideoIcon,
   Maximize2Icon,
 } from "lucide-react";
+import { TextFilePreview } from "@/components/shared/TextFilePreview";
 import { cn } from "@/lib/utils/cn";
 import {
   downloadFile,
@@ -41,6 +42,7 @@ export function FileMessageCard({
   const fileName = message.message?.trim() || "Attachment";
   const descriptor = getFileDescriptor({ name: fileName, url: fileUrl });
   const isPdfIframe = descriptor.previewMode === "iframe" && descriptor.ext === ".pdf";
+  const isMarkdownText = descriptor.previewMode === "text" && descriptor.label === "MD";
 
   const handleOpenFullscreen = () => {
     if (!fileUrl) return;
@@ -90,7 +92,11 @@ export function FileMessageCard({
         <div
           className={cn(
             "relative w-full border-b border-black/10",
-            descriptor.previewMode === "iframe" ? "h-[280px] sm:h-[320px] bg-white" : "bg-black/90"
+            descriptor.previewMode === "iframe"
+              ? "h-[280px] sm:h-[320px] bg-white"
+              : descriptor.previewMode === "text"
+              ? "bg-card"
+              : "bg-black/90"
           )}
         >
           {descriptor.previewMode === "iframe" && (
@@ -99,6 +105,10 @@ export function FileMessageCard({
               title={`Preview ${fileName}`}
               className="size-full border-0"
             />
+          )}
+
+          {descriptor.previewMode === "text" && (
+            <TextFilePreview url={fileUrl} fileName={fileName} isMarkdown={isMarkdownText} />
           )}
 
           {descriptor.previewMode === "video" && (
@@ -111,7 +121,7 @@ export function FileMessageCard({
             </div>
           )}
 
-          {canFullscreen && descriptor.previewMode !== "audio" && (
+          {canFullscreen && descriptor.previewMode !== "audio" && descriptor.previewMode !== "text" && (
             <button
               type="button"
               onClick={handleOpenFullscreen}

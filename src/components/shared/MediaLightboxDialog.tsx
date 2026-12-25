@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/shared/IconButton";
+import { TextFilePreview } from "@/components/shared/TextFilePreview";
 import type { FilePreviewMode } from "@/constants/constant";
 import { useDraggable } from "@/hooks/useDraggable";
 import { cn } from "@/lib/utils/cn";
@@ -109,8 +110,9 @@ export function MediaLightboxDialog({
 
   const descriptor = resolveItemDescriptor(currentItem);
   const isImage = descriptor.previewMode === "image";
-  const isIframe = descriptor.previewMode === "iframe";
-  const isPdfIframe = isIframe && descriptor.ext === ".pdf";
+  const isDocumentFrame = descriptor.previewMode === "iframe" || descriptor.previewMode === "text";
+  const isPdfIframe = descriptor.previewMode === "iframe" && descriptor.ext === ".pdf";
+  const isMarkdownText = descriptor.previewMode === "text" && descriptor.label === "MD";
   const displayTitle =
     currentItem.fileName ||
     (items.length > 1
@@ -214,7 +216,7 @@ export function MediaLightboxDialog({
         <div
           className={cn(
             "relative min-h-0 flex-1 flex items-center justify-center overflow-hidden select-none",
-            isIframe ? "px-3 sm:px-16 pb-4 pt-1" : "px-12 sm:px-20 py-2"
+            isDocumentFrame ? "px-3 sm:px-16 pb-4 pt-1" : "px-12 sm:px-20 py-2"
           )}
           onClick={(e) => {
             if (e.target === e.currentTarget) onOpenChange(false);
@@ -260,6 +262,18 @@ export function MediaLightboxDialog({
                 src={isPdfIframe ? `${currentItem.url}#toolbar=1&navpanes=0` : currentItem.url}
                 title={displayTitle}
                 className="size-full bg-white"
+              />
+            </div>
+          )}
+
+          {descriptor.previewMode === "text" && (
+            <div className="h-full w-full max-w-5xl overflow-hidden rounded-xl border border-white/15 shadow-2xl">
+              <TextFilePreview
+                key={currentItem.url}
+                url={currentItem.url}
+                fileName={displayTitle}
+                isMarkdown={isMarkdownText}
+                fullHeight
               />
             </div>
           )}

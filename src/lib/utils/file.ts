@@ -35,9 +35,41 @@ export function formatFileSize(bytes: number): string {
 export function getFileExtension(nameOrUrl?: string | null): string {
   if (!nameOrUrl) return "";
   const clean = nameOrUrl.split(/[?#]/)[0]?.trim() ?? "";
-  const lastDot = clean.lastIndexOf(".");
-  if (lastDot === -1 || lastDot === clean.length - 1) return "";
-  return clean.slice(lastDot).toLowerCase();
+  const base = clean.split("/").pop() ?? clean;
+  const lastDot = base.lastIndexOf(".");
+  if (lastDot <= 0 || lastDot === base.length - 1) return "";
+  return base.slice(lastDot).toLowerCase();
+}
+
+export function getFileBaseName(nameOrUrl?: string | null): string {
+  if (!nameOrUrl) return "";
+  const clean = nameOrUrl.split(/[?#]/)[0]?.trim() ?? "";
+  return (clean.split("/").pop() ?? clean).trim().toLowerCase();
+}
+
+function matchFileTypeRule(input: {
+  file?: File;
+  name?: string | null;
+  url?: string | null;
+  mimeType?: string | null;
+}) {
+  const mime = (input.mimeType ?? input.file?.type ?? "").trim().toLowerCase();
+  const ext = getFileExtension(input.name ?? input.file?.name) || getFileExtension(input.url);
+  const baseName =
+    getFileBaseName(input.name ?? input.file?.name) || getFileBaseName(input.url);
+
+  return (
+    (ext ? FILE_TYPE_REGISTRY.find((entry) => entry.extensions.includes(ext)) : undefined) ??
+    (baseName
+      ? FILE_TYPE_REGISTRY.find((entry) => entry.basenames?.includes(baseName))
+      : undefined) ??
+    (mime ? FILE_TYPE_REGISTRY.find((entry) => entry.mimes.includes(mime)) : undefined) ??
+    (mime
+      ? FILE_TYPE_REGISTRY.find((entry) =>
+          entry.mimePrefixes?.some((prefix) => mime.startsWith(prefix))
+        )
+      : undefined)
+  );
 }
 
 export function getFileDescriptor(input: {
@@ -46,17 +78,8 @@ export function getFileDescriptor(input: {
   url?: string | null;
   mimeType?: string | null;
 }): FileDescriptor {
-  const mime = (input.mimeType ?? input.file?.type ?? "").trim().toLowerCase();
   const ext = getFileExtension(input.name ?? input.file?.name) || getFileExtension(input.url);
-
-  const matched =
-    (mime ? FILE_TYPE_REGISTRY.find((entry) => entry.mimes.includes(mime)) : undefined) ??
-    (ext ? FILE_TYPE_REGISTRY.find((entry) => entry.extensions.includes(ext)) : undefined) ??
-    (mime
-      ? FILE_TYPE_REGISTRY.find((entry) =>
-          entry.mimePrefixes?.some((prefix) => mime.startsWith(prefix))
-        )
-      : undefined);
+  const matched = matchFileTypeRule(input);
 
   const meta = matched ?? DEFAULT_FILE_TYPE_META;
   const extLabel = ext ? ext.slice(1).toUpperCase().slice(0, 5) : meta.label;
@@ -80,15 +103,7 @@ export function hasKnownFileMatch(input: {
   url?: string | null;
   mimeType?: string | null;
 }): boolean {
-  const mime = (input.mimeType ?? input.file?.type ?? "").trim().toLowerCase();
-  const ext = getFileExtension(input.name ?? input.file?.name) || getFileExtension(input.url);
-  if (!mime && !ext) return false;
-  return FILE_TYPE_REGISTRY.some(
-    (entry) =>
-      (mime && entry.mimes.includes(mime)) ||
-      (ext && entry.extensions.includes(ext)) ||
-      (mime && entry.mimePrefixes?.some((prefix) => mime.startsWith(prefix)))
-  );
+  return Boolean(matchFileTypeRule(input));
 }
 
 export function isSupportedFile(

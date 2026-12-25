@@ -162,7 +162,7 @@ export const SOCKET_EVENTS = {
 /* -------------------------------------------------------------------------- */
 
 export type FileKind = "image" | "audio" | "video" | "document";
-export type FilePreviewMode = "image" | "iframe" | "audio" | "video" | "none";
+export type FilePreviewMode = "image" | "iframe" | "text" | "audio" | "video" | "none";
 
 export interface FileTypeMeta {
   kind: FileKind;
@@ -174,6 +174,7 @@ export interface FileTypeMeta {
   mimePrefixes?: readonly string[];
   mimes: readonly string[];
   extensions: readonly string[];
+  basenames?: readonly string[];
 }
 
 export const FILE_TYPE_REGISTRY: readonly FileTypeMeta[] = [
@@ -242,13 +243,24 @@ export const FILE_TYPE_REGISTRY: readonly FileTypeMeta[] = [
   },
   {
     kind: "document",
-    previewMode: "iframe",
+    previewMode: "text",
+    label: "MD",
+    sublabel: "Markdown / README",
+    badgeClass: "bg-teal-500/20 text-teal-600 dark:text-teal-400 ring-teal-500/25",
+    iconColorClass: "text-teal-500",
+    mimes: ["text/markdown", "text/x-markdown"],
+    extensions: [".md", ".markdown"],
+    basenames: ["readme", "license", "changelog"],
+  },
+  {
+    kind: "document",
+    previewMode: "text",
     label: "TXT",
     sublabel: "Text Document",
     badgeClass: "bg-slate-500/20 text-slate-600 dark:text-slate-300 ring-slate-500/25",
     iconColorClass: "text-slate-500",
     mimes: ["text/plain"],
-    extensions: [".txt", ".md"],
+    extensions: [".txt", ".log"],
   },
   {
     kind: "audio",
@@ -286,10 +298,14 @@ export const DEFAULT_FILE_TYPE_META: Omit<FileTypeMeta, "mimes" | "extensions"> 
 export const MEDIA_LIMITS = {
   MAX_DOCUMENT_BYTES: 12 * 1024 * 1024,
   MAX_DOCUMENT_LABEL: "12 MB",
-  FILE_ACCEPT: FILE_TYPE_REGISTRY.flatMap((entry) => [
-    ...entry.extensions,
-    ...(entry.mimePrefixes?.map((p) => `${p}*`) ?? entry.mimes),
-  ]).join(","),
+  FILE_ACCEPT: [
+    ...FILE_TYPE_REGISTRY.flatMap((entry) => [
+      ...entry.extensions,
+      ...(entry.mimePrefixes?.map((p) => `${p}*`) ?? entry.mimes),
+    ]),
+    "README",
+    "readme",
+  ].join(","),
   MAX_S3_BATCH_IMAGES: 5,
   IMAGE_MAX_DIMENSION_PX: 1440,
   GROUP_AVATAR_MAX_DIMENSION_PX: 512,
