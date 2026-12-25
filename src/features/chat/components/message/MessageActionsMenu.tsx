@@ -6,6 +6,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useSockets } from "@/app/providers/SocketProvider";
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -27,17 +28,22 @@ import {
 } from "@/store/slices/chatSlice";
 import type { ChatMessage } from "@/types/models";
 
+const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+
 function useMessageMenuCapabilities(message: ChatMessage, isDeleted: boolean) {
   const dispatch = useAppDispatch();
+  const { reactToMessage } = useSockets();
   const isOutgoing = Boolean(message.isMyMsg);
   const canCopy = message.msgType === "text" && Boolean(message.message);
   const canEdit =
     isOutgoing && !isDeleted && message.msgType === "text" && Boolean(message._id);
-  const canDelete = isOutgoing && !isDeleted && Boolean(message._id);
+  const canDelete = !isDeleted && Boolean(message._id);
+  const canReact = !isDeleted && Boolean(message._id);
 
   const onReply = () => dispatch(setReplyingTo(message));
   const onEdit = () => dispatch(setEditingMessage(message));
   const onDelete = () => dispatch(setDeletingMessage(message));
+  const onReact = (emoji: string) => reactToMessage(message, emoji);
   const onCopy = () => {
     if (!message.message) return;
     void navigator.clipboard.writeText(message.message);
@@ -49,11 +55,31 @@ function useMessageMenuCapabilities(message: ChatMessage, isDeleted: boolean) {
     canCopy,
     canEdit,
     canDelete,
+    canReact,
     onReply,
     onEdit,
     onDelete,
+    onReact,
     onCopy,
   };
+}
+
+function QuickReactionRow({ onReact }: { onReact: (emoji: string) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-0.5 px-1.5 py-1">
+      {QUICK_REACTIONS.map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          onClick={() => onReact(emoji)}
+          className="flex size-7 items-center justify-center rounded-full text-sm transition-transform hover:scale-125 hover:bg-muted cursor-pointer"
+          aria-label={`React with ${emoji}`}
+        >
+          {emoji}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function MessageHoverDropdown({
@@ -68,9 +94,11 @@ export function MessageHoverDropdown({
     canCopy,
     canEdit,
     canDelete,
+    canReact,
     onReply,
     onEdit,
     onDelete,
+    onReact,
     onCopy,
   } = useMessageMenuCapabilities(message, isDeleted);
 
@@ -94,8 +122,14 @@ export function MessageHoverDropdown({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align={isOutgoing ? "end" : "start"}
-        className="w-40"
+        className="w-52"
       >
+        {canReact && (
+          <>
+            <QuickReactionRow onReact={onReact} />
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem onClick={onReply}>
           <ReplyIcon className="size-4" />
           Reply
@@ -137,16 +171,24 @@ export function MessageRightClickMenuContent({
     canCopy,
     canEdit,
     canDelete,
+    canReact,
     onReply,
     onEdit,
     onDelete,
+    onReact,
     onCopy,
   } = useMessageMenuCapabilities(message, isDeleted);
 
   if (isDeleted) return null;
 
   return (
-    <ContextMenuContent className="w-44">
+    <ContextMenuContent className="w-52">
+      {canReact && (
+        <>
+          <QuickReactionRow onReact={onReact} />
+          <ContextMenuSeparator />
+        </>
+      )}
       <ContextMenuItem onClick={onReply}>
         <ReplyIcon />
         Reply

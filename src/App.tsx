@@ -9,8 +9,9 @@ import { ThemeProvider, useTheme } from "@/app/providers/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SESSION_EXPIRED_EVENT } from "@/lib/api/axiosClient";
+import { useSessionQuery } from "@/hooks/useSessionQuery";
 import { useAppDispatch } from "@/store";
-import { loadSession, sessionExpired } from "@/store/slices/authSlice";
+import { sessionExpired } from "@/store/slices/authSlice";
 
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
 const ChatWorkspacePage = lazy(() => import("@/features/chat/ChatWorkspacePage"));
@@ -29,9 +30,7 @@ function AppContent() {
   const dispatch = useAppDispatch();
   const { resolvedTheme } = useTheme();
 
-  useEffect(() => {
-    void dispatch(loadSession());
-  }, [dispatch]);
+  useSessionQuery();
 
   useEffect(() => {
     const onExpired = () => {

@@ -1,17 +1,27 @@
 import { httpClient } from "@/lib/api/axiosClient";
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
-import type { CallRecord } from "@/types/models";
+import type {
+  CallEndReason,
+  CallRecord,
+  CallStatus,
+  CallTypeInput,
+  PaginationMeta,
+} from "@/types/models";
 
 export interface CallsListResponse {
   success?: boolean;
   message?: string;
   data: CallRecord[];
+  pagination?: PaginationMeta;
 }
 
 export interface CreateCallPayload {
   title?: string;
-  callType?: "video" | "audio";
+  callType?: CallTypeInput;
   pin?: string;
+  roomId?: string;
+  isGroupCall?: boolean;
+  receivers?: string[];
 }
 
 export interface CreateCallResponse {
@@ -21,21 +31,30 @@ export interface CreateCallResponse {
 }
 
 export interface UpdateCallPayload {
-  status?: string;
+  status?: CallStatus;
   userId?: string;
   callDuration?: number;
+  endReason?: CallEndReason;
+}
+
+export interface CallsQueryParams {
+  page?: number;
+  limit?: number;
+  status?: CallStatus;
 }
 
 export const callsApi = {
-  getLiveCalls(signal?: AbortSignal) {
+  getLiveCalls(signal?: AbortSignal, params?: CallsQueryParams) {
     return httpClient.get<CallsListResponse>(API_ENDPOINTS.CALLS.LIVE, {
       signal,
+      params,
     });
   },
 
-  getCallsHistory(signal?: AbortSignal) {
+  getCallsHistory(signal?: AbortSignal, params?: CallsQueryParams) {
     return httpClient.get<CallsListResponse>(API_ENDPOINTS.CALLS.HISTORY, {
       signal,
+      params,
     });
   },
 
@@ -48,7 +67,7 @@ export const callsApi = {
   },
 
   updateCall(id: string, payload: UpdateCallPayload) {
-    return httpClient.put<{ message?: string; data?: CallRecord }>(
+    return httpClient.put<{ success?: boolean; message?: string; data?: CallRecord }>(
       API_ENDPOINTS.CALLS.UPDATE(id),
       payload
     );

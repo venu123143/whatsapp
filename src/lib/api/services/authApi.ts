@@ -1,5 +1,9 @@
 import { httpClient, writeOtpSessionId } from "@/lib/api/axiosClient";
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import {
+  refreshAccessToken,
+  type RefreshTokenResponse,
+} from "@/lib/auth/tokenRefreshManager";
 import type { User } from "@/types/models";
 
 const USER_CACHE_KEY = "user";
@@ -45,17 +49,23 @@ export interface VerifyOtpResponse {
   user: User;
   success: boolean;
   message: string;
+  accessTokenExpiresAt?: string;
+  accessTokenExpiresIn?: number;
 }
 
 export interface MeResponse {
   user: User;
   success: boolean;
+  accessTokenExpiresAt?: string;
+  accessTokenExpiresIn?: number;
 }
 
 export interface LogoutResponse {
   success: boolean;
   message: string;
 }
+
+export type { RefreshTokenResponse };
 
 export const authApi = {
   sendOtp(mobile: string, signal?: AbortSignal) {
@@ -81,6 +91,10 @@ export const authApi = {
       signal,
     });
     return result.user;
+  },
+
+  refresh() {
+    return refreshAccessToken();
   },
 
   logout() {

@@ -1,33 +1,42 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { CONTACTS_CONFIG } from "@/features/contacts/constants/contacts.constants";
-import { useActionStatus } from "@/hooks/useActionStatus";
 import { useDebounce } from "@/hooks/useDebounce";
+import { usersApi } from "@/lib/api/services/usersApi";
+import { queryKeys } from "@/lib/query/queryKeys";
 import { filterUsersByQuery } from "@/lib/utils/user";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { selectCurrentUser, selectDirectoryUsers } from "@/store/selectors";
-import { fetchDirectoryUsersThunk } from "@/store/slices/chatSlice";
+import { useAppSelector } from "@/store";
+import { selectCurrentUser } from "@/store/selectors";
+import type { User } from "@/types/models";
 
 interface UseDirectoryUsersOptions {
   /** Fetch only while the consuming UI is visible. */
   enabled: boolean;
   query: string;
-  /** `always` refetches each time `enabled` flips on; `if-empty` reuses a loaded directory. */
+  /** `always` refreshes stale cache when opened; `if-empty` keeps loaded directory fresh indefinitely. */
   fetchPolicy?: "always" | "if-empty";
 }
 
-/** Loads the user directory on demand and returns it filtered by a debounced search query. */
-export function useDirectoryUsers({ enabled, query, fetchPolicy = "always" }: UseDirectoryUsersOptions) {
-  const dispatch = useAppDispatch();
+const EMPTY_USERS: User[] = [];
+
+/** Loads the user directory via React Query (deduplicated & cached) and filters by debounced search. */
+export function useDirectoryUsers({
+  enabled,
+  query,
+  fetchPolicy = "always",
+}: UseDirectoryUsersOptions) {
   const currentUser = useAppSelector(selectCurrentUser);
-  const users = useAppSelector(selectDirectoryUsers);
-  const { isLoading } = useActionStatus(fetchDirectoryUsersThunk);
-
   const debouncedQuery = useDebounce(query, CONTACTS_CONFIG.SEARCH_DEBOUNCE_MS);
-  const shouldFetch = enabled && Boolean(currentUser) && (fetchPolicy === "always" || users.length === 0);
 
-  useEffect(() => {
-    if (shouldFetch) void dispatch(fetchDirectoryUsersThunk());
-  }, [shouldFetch, dispatch]);
+  const usersQuery = useQuery({
+    queryKey: queryKeys.users.all,
+    queryFn: () => usersApi.getAllUsers(),
+    enabled: enabled && Boolean(currentUser),
+    staleTime: fetchPolicy === "if-empty" ? Infinity : 60_000,
+    refetchOnMount: fetchPolicy === "always",
+  });
+
+  const users = usersQuery.data ?? EMPTY_USERS;
 
   const filteredUsers = useMemo(
     () => filterUsersByQuery(users, debouncedQuery),
@@ -38,6 +47,6 @@ export function useDirectoryUsers({ enabled, query, fetchPolicy = "always" }: Us
     users,
     filteredUsers,
     /** True only for the first load, so background refreshes don't flash skeletons. */
-    isInitialLoading: isLoading && users.length === 0,
+    isInitialLoading: usersQuery.isLoading && users.length === 0,
   };
 }

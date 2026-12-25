@@ -4,12 +4,14 @@ import type { ApiErrorPayload } from "@/types/models";
 export class NormalizedApiError extends Error {
   public readonly status: number;
   public readonly code?: string;
+  public readonly title?: string;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
     this.name = "NormalizedApiError";
     this.status = payload.status;
     this.code = payload.code;
+    this.title = payload.title;
   }
 
   toPayload(): ApiErrorPayload {
@@ -17,6 +19,7 @@ export class NormalizedApiError extends Error {
       message: this.message,
       status: this.status,
       code: this.code,
+      title: this.title,
     };
   }
 }
@@ -37,7 +40,7 @@ export function normalizeApiError(error: unknown): ApiErrorPayload {
 
     const status = error.response?.status ?? 0;
     const responseData = error.response?.data as
-      | { message?: string; error?: string; code?: string }
+      | { message?: string; error?: string; code?: string; title?: string }
       | string
       | undefined;
 
@@ -55,11 +58,26 @@ export function normalizeApiError(error: unknown): ApiErrorPayload {
         ? responseData.code
         : error.code;
 
+    const serverTitle =
+      typeof responseData === "object" && responseData !== null
+        ? responseData.title
+        : undefined;
+
+    if (status === 429) {
+      return {
+        message: serverMessage || "Too many requests. Please wait a moment and try again.",
+        status,
+        code: serverCode ?? "RATE_LIMITED",
+        title: serverTitle ?? "Too Many Requests",
+      };
+    }
+
     if (serverMessage) {
       return {
         message: serverMessage,
         status,
         code: serverCode,
+        title: serverTitle,
       };
     }
 

@@ -14,10 +14,15 @@ export const API_ENDPOINTS = {
     UPLOAD_IMAGES: "/users/images",
     DELETE_IMAGE: (key: string) => `/users/img/${encodeURIComponent(key)}`,
   },
+  CHAT: {
+    CHATS: "/msg/chats",
+    ROOM_MESSAGES: (roomId: string) => `/msg/chats/${encodeURIComponent(roomId)}/messages`,
+  },
   GROUPS: {
     CREATE: "/groups/create",
     LIST: "/groups/getall",
     BY_ID: (groupId: string) => `/groups/${groupId}`,
+    BACKUP: (groupId: string) => `/groups/${groupId}/backup`,
     ADD_USER: (groupId: string) => `/groups/addUserToGroup/${groupId}`,
     ADD_ADMIN: (groupId: string) => `/groups/addAdminToGroup/${groupId}`,
     REMOVE_ADMIN: (groupId: string) => `/groups/deleteUserFromAdmins/${groupId}`,

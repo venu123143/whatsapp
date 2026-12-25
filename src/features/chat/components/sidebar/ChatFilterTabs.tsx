@@ -1,5 +1,5 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CHAT_FILTER_TABS } from "@/features/chat/constants/chat.constants";
+import { cn } from "@/lib/utils/cn";
 import type { ChatFilterTab } from "@/store/slices/chatSlice";
 
 interface ChatFilterTabsProps {
@@ -14,22 +14,43 @@ export function ChatFilterTabs({
   onTabChange,
 }: ChatFilterTabsProps) {
   return (
-    <Tabs
-      value={activeTab}
-      onValueChange={(val) => onTabChange(val as ChatFilterTab)}
+    <div
+      role="tablist"
+      aria-label="Filter conversations"
+      className="flex items-center gap-2 overflow-x-auto no-scrollbar"
     >
-      <TabsList className="w-full grid grid-cols-3 h-8">
-        {CHAT_FILTER_TABS.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value} className="text-xs gap-1">
-            {tab.label}
+      {CHAT_FILTER_TABS.map((tab) => {
+        const isActive = activeTab === tab.value;
+        return (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            onClick={() => onTabChange(tab.value)}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isActive
+                ? "bg-primary/15 text-primary font-semibold"
+                : "bg-muted/75 text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <span>{tab.label}</span>
             {tab.value === "unread" && unreadCount > 0 && (
-              <span className="rounded-full bg-primary/20 text-primary px-1.5 text-[10px] font-bold">
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.25 text-[10px] font-bold leading-none tabular-nums",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-primary/15 text-primary"
+                )}
+              >
                 {unreadCount}
               </span>
             )}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
+          </button>
+        );
+      })}
+    </div>
   );
 }

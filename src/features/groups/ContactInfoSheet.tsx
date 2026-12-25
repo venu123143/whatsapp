@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useCallSession } from "@/app/providers/CallSessionProvider";
 import { AppSideSheet } from "@/components/shared/AppSideSheet";
 import { ConfirmAlertDialog } from "@/components/shared/ConfirmAlertDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRoomMessagesQuery } from "@/features/chat/hooks/useRoomMessagesQuery";
+import { clearCachedRoomMessages } from "@/features/chat/utils/chatMessageCache";
 import { useOpenDirectChat } from "@/features/contacts/hooks/useOpenDirectChat";
 import {
   ContactInfoHero,
@@ -14,11 +16,11 @@ import {
   SharedMediaGrid,
 } from "@/features/groups/components/contact-info";
 import { useSideSheet } from "@/hooks/useSideSheet";
+import { formatMessageTime } from "@/lib/utils/date";
 import { formatDisplayName } from "@/lib/utils/phone";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   selectActiveConnection,
-  selectActiveRoomImageItems,
   selectCurrentUser,
 } from "@/store/selectors";
 import { clearRoomMessagesLocal, setActiveRoomId } from "@/store/slices/chatSlice";
@@ -32,8 +34,17 @@ export function ContactInfoSheet() {
   const { isOpen: isSheetActive, close, switchTo } = useSideSheet("contact-info");
 
   const connection = useAppSelector(selectActiveConnection);
-  const sharedImages = useAppSelector(selectActiveRoomImageItems);
   const currentUser = useAppSelector(selectCurrentUser);
+  const { imageItems } = useRoomMessagesQuery(connection?.room_id ?? null);
+
+  const sharedImages = useMemo(
+    () =>
+      imageItems.map((item) => ({
+        ...item,
+        caption: formatMessageTime(item.timestamp),
+      })),
+    [imageItems]
+  );
 
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
@@ -131,6 +142,7 @@ export function ContactInfoSheet() {
         confirmLabel="Clear View"
         variant="destructive"
         onConfirm={() => {
+          clearCachedRoomMessages(connection.room_id);
           dispatch(clearRoomMessagesLocal(connection.room_id));
           setConfirmClearOpen(false);
         }}

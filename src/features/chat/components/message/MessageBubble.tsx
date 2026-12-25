@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import { BanIcon } from "lucide-react";
+import { useSockets } from "@/app/providers/SocketProvider";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { AudioMessagePlayer } from "@/features/chat/components/message/AudioMessagePlayer";
 import { BubbleTail } from "@/features/chat/components/message/BubbleTail";
@@ -16,6 +18,8 @@ import { getSenderColorClass } from "@/lib/constants";
 import { cn } from "@/lib/utils/cn";
 import { formatMessageTime } from "@/lib/utils/date";
 import { formatDisplayName } from "@/lib/utils/phone";
+import { useAppSelector } from "@/store";
+import { selectCurrentUser } from "@/store/selectors";
 import type { ChatMessage } from "@/types/models";
 
 interface MessageBubbleProps {
@@ -35,6 +39,22 @@ export function MessageBubble({
   onJumpToReply,
   onOpenImage,
 }: MessageBubbleProps) {
+  const { reactToMessage } = useSockets();
+  const currentUser = useAppSelector(selectCurrentUser);
+
+  const groupedReactions = useMemo(() => {
+    const map = new Map<string, { count: number; reactedByMe: boolean }>();
+    for (const r of message.reactions ?? []) {
+      const existing = map.get(r.emoji) ?? { count: 0, reactedByMe: false };
+      existing.count += 1;
+      if (currentUser?._id && r.userId === currentUser._id) {
+        existing.reactedByMe = true;
+      }
+      map.set(r.emoji, existing);
+    }
+    return Array.from(map.entries());
+  }, [currentUser?._id, message.reactions]);
+
   if (message.msgType === "notification") {
     return (
       <div className="flex justify-center my-2">
@@ -46,17 +66,21 @@ export function MessageBubble({
   }
 
   const isOutgoing = Boolean(message.isMyMsg);
-  const isDeleted = isDeletedChatMessage(message.message);
+  const isDeleted = Boolean(
+    message.isDeleted || isDeletedChatMessage(message.message)
+  );
   const senderLabel = formatDisplayName(
     message.sender?.name,
     message.sender?.mobile
   );
+  const hasReactions = !isDeleted && groupedReactions.length > 0;
 
   return (
     <div
       id={domId}
       className={cn(
-        "flex w-full transition-colors duration-500 rounded-xl px-2.5 py-0.5",
+        "flex w-full transition-colors duration-500 rounded-xl px-2.5",
+        hasReactions ? "pt-0.5 pb-3" : "py-0.5",
         isOutgoing ? "justify-end" : "justify-start"
       )}
     >
@@ -122,14 +146,50 @@ export function MessageBubble({
 
             {message.msgType !== "audio" && (
               <div className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70 select-none">
+                {message.isEdited && !isDeleted && (
+                  <span className="italic mr-0.5">edited</span>
+                )}
                 <span>{formatMessageTime(message.date)}</span>
                 {isOutgoing && !isDeleted && (
                   <DeliveryTick
                     sent={Boolean(message.send)}
                     seen={Boolean(message.seen)}
+                    status={message.status}
                     recipientOnline={recipientOnline}
                   />
                 )}
+              </div>
+            )}
+
+            {hasReactions && (
+              <div
+                className={cn(
+                  "absolute -bottom-3 flex items-center gap-1 z-10",
+                  isOutgoing ? "right-2" : "left-2"
+                )}
+              >
+                {groupedReactions.map(([emoji, info]) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() =>
+                      reactToMessage(message, info.reactedByMe ? null : emoji)
+                    }
+                    className={cn(
+                      "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] leading-none shadow-xs cursor-pointer transition-transform hover:scale-105",
+                      info.reactedByMe
+                        ? "border-primary/50 bg-primary/15 text-foreground"
+                        : "border-border bg-card text-foreground"
+                    )}
+                  >
+                    <span>{emoji}</span>
+                    {info.count > 1 && (
+                      <span className="text-[10px] font-medium opacity-80">
+                        {info.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
               </div>
             )}
           </div>

@@ -8,10 +8,14 @@ import {
 } from "@/lib/api/services/authApi";
 import { usersApi, type UpdateUserPayload } from "@/lib/api/services/usersApi";
 import { createApiThunk } from "@/store/createAppThunk";
-import type { User } from "@/types/models";
+import type { CallType, User } from "@/types/models";
 
 export interface IncomingCallSignal {
   roomId: string | null;
+  callId: string | null;
+  callType: CallType;
+  callerName?: string;
+  callerProfile?: string;
   active: boolean;
 }
 
@@ -22,20 +26,18 @@ export interface AuthState {
   incomingCall: IncomingCallSignal;
 }
 
+const EMPTY_INCOMING_CALL: IncomingCallSignal = {
+  roomId: null,
+  callId: null,
+  callType: "video_call",
+  active: false,
+};
+
 const initialState: AuthState = {
   user: readCachedUser(),
   bootstrapped: false,
-  incomingCall: {
-    roomId: null,
-    active: false,
-  },
+  incomingCall: EMPTY_INCOMING_CALL,
 };
-
-export const loadSession = createApiThunk<User>(
-  "auth/loadSession",
-  (_arg, { signal }) => authApi.getMe(signal),
-  { showError: false }
-);
 
 export const sendOtpThunk = createApiThunk<SendOtpResponse, string>(
   "auth/sendOtp",
@@ -86,25 +88,31 @@ const authSlice = createSlice({
     setUser(state, action: PayloadAction<User | null>) {
       state.user = action.payload;
     },
-    setIncomingCall(state, action: PayloadAction<IncomingCallSignal>) {
-      state.incomingCall = action.payload;
+    setSessionResolved(state, action: PayloadAction<User>) {
+      state.user = action.payload;
+      state.bootstrapped = true;
+    },
+    setSessionFailed(state) {
+      state.user = null;
+      state.bootstrapped = true;
+    },
+    setIncomingCall(
+      state,
+      action: PayloadAction<Partial<IncomingCallSignal> & { active: boolean; roomId: string | null }>
+    ) {
+      state.incomingCall = {
+        ...EMPTY_INCOMING_CALL,
+        ...action.payload,
+      };
     },
     sessionExpired(state) {
       state.user = null;
       state.bootstrapped = true;
-      state.incomingCall = { roomId: null, active: false };
+      state.incomingCall = EMPTY_INCOMING_CALL;
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(loadSession.fulfilled, (state, action) => {
-        state.user = action.payload;
-        state.bootstrapped = true;
-      })
-      .addCase(loadSession.rejected, (state) => {
-        state.user = null;
-        state.bootstrapped = true;
-      })
       .addCase(verifyOtpThunk.fulfilled, (state, action) => {
         state.user = action.payload.user;
         state.bootstrapped = true;
@@ -117,18 +125,24 @@ const authSlice = createSlice({
       })
       .addCase(logoutThunk.fulfilled, (state) => {
         state.user = null;
-        state.incomingCall = { roomId: null, active: false };
+        state.incomingCall = EMPTY_INCOMING_CALL;
       })
       .addCase(logoutThunk.rejected, (state) => {
         state.user = null;
-        state.incomingCall = { roomId: null, active: false };
+        state.incomingCall = EMPTY_INCOMING_CALL;
       })
       .addCase(logoutAllDevicesThunk.fulfilled, (state) => {
         state.user = null;
-        state.incomingCall = { roomId: null, active: false };
+        state.incomingCall = EMPTY_INCOMING_CALL;
       });
   },
 });
 
-export const { setUser, setIncomingCall, sessionExpired } = authSlice.actions;
+export const {
+  setUser,
+  setSessionResolved,
+  setSessionFailed,
+  setIncomingCall,
+  sessionExpired,
+} = authSlice.actions;
 export default authSlice.reducer;

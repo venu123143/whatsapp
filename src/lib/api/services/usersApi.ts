@@ -11,6 +11,7 @@ export interface UpdateUserPayload {
 export interface UploadedS3Image {
   filename: string;
   url: string;
+  key?: string;
 }
 
 export interface UploadS3Response {

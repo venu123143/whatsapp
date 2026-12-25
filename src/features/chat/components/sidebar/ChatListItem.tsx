@@ -16,6 +16,8 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { formatSidebarTimestamp } from "@/lib/utils/date";
 import { formatDisplayName } from "@/lib/utils/phone";
+import { useAppSelector } from "@/store";
+import { selectTypingByRoom } from "@/store/selectors";
 import type { ChatConnection, ChatMessage } from "@/types/models";
 
 interface ChatListItemProps {
@@ -84,16 +86,18 @@ export function ChatListItem({
 }: ChatListItemProps) {
   const displayName = formatDisplayName(connection.display_name);
   const lastMsg = connection.lastMessage;
-  const isDeleted = isDeletedChatMessage(lastMsg?.message);
+  const isDeleted = Boolean(lastMsg?.isDeleted || isDeletedChatMessage(lastMsg?.message));
   const isGroup = connection.conn_type === "group";
+  const typingByRoom = useAppSelector(selectTypingByRoom);
+  const isTyping = (typingByRoom[connection.room_id]?.length ?? 0) > 0;
 
   return (
     <button
       type="button"
       onClick={() => onSelect(connection)}
       className={cn(
-        "w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors border-b border-border/40 cursor-pointer outline-none focus-visible:bg-accent/70",
-        isActive ? "bg-accent text-accent-foreground" : "hover:bg-muted/60"
+        "group relative w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer outline-none focus-visible:bg-accent/70",
+        isActive ? "bg-accent text-accent-foreground" : "hover:bg-muted/65"
       )}
     >
       <UserAvatar
@@ -106,12 +110,12 @@ export function ChatListItem({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="truncate text-sm font-semibold text-foreground">
+          <h3 className="truncate text-[15px] font-medium leading-snug text-foreground">
             {displayName}
           </h3>
           <span
             className={cn(
-              "shrink-0 text-[11px]",
+              "shrink-0 text-[11px] tabular-nums",
               connection.unreadCount > 0
                 ? "text-primary font-semibold"
                 : "text-muted-foreground"
@@ -121,19 +125,28 @@ export function ChatListItem({
           </span>
         </div>
 
-        <div className="mt-1 flex items-center justify-between gap-2">
+        <div className="mt-0.5 flex items-center justify-between gap-2">
           <div className="min-w-0 flex items-center gap-1 text-xs text-muted-foreground truncate">
-            {lastMsg?.isMyMsg && !isDeleted && (
-              <DeliveryTick
-                sent={Boolean(lastMsg.send)}
-                seen={Boolean(lastMsg.seen)}
-                recipientOnline={Boolean(connection.online_status)}
-                className="shrink-0"
-              />
+            {isTyping ? (
+              <span className="text-emerald-500 font-medium truncate">
+                typing...
+              </span>
+            ) : (
+              <>
+                {lastMsg?.isMyMsg && !isDeleted && (
+                  <DeliveryTick
+                    sent={Boolean(lastMsg.send)}
+                    seen={Boolean(lastMsg.seen)}
+                    status={lastMsg.status}
+                    recipientOnline={Boolean(connection.online_status)}
+                    className="shrink-0"
+                  />
+                )}
+                <div className="truncate">
+                  <LastMessagePreview lastMessage={lastMsg} isGroup={isGroup} />
+                </div>
+              </>
             )}
-            <div className="truncate">
-              <LastMessagePreview lastMessage={lastMsg} isGroup={isGroup} />
-            </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">

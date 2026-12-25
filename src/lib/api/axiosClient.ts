@@ -6,6 +6,12 @@ import axios, {
 } from "axios";
 import { API_ENDPOINTS, NO_REFRESH_ENDPOINTS } from "@/lib/api/endpoints";
 import { NormalizedApiError, normalizeApiError } from "@/lib/api/errorNormalizer";
+import {
+  isAuthRejection,
+  isConcurrentRefreshError,
+  refreshAccessToken,
+  scheduleProactiveRefresh,
+} from "@/lib/auth/tokenRefreshManager";
 import { ENV_URLS, HTTP_CONFIG, STORAGE_KEYS } from "@/lib/constants";
 
 export const API_BASE_URL = ENV_URLS.API_BASE;
@@ -49,22 +55,8 @@ const axiosClient: AxiosInstance = axios.create({
   },
 });
 
-let activeRefreshPromise: Promise<void> | null = null;
-
 export function refreshSession(): Promise<void> {
-  if (!activeRefreshPromise) {
-    activeRefreshPromise = axios
-      .post(
-        `${API_BASE_URL}${API_ENDPOINTS.AUTH.REFRESH}`,
-        {},
-        { withCredentials: true, timeout: HTTP_CONFIG.REFRESH_TIMEOUT_MS }
-      )
-      .then(() => undefined)
-      .finally(() => {
-        activeRefreshPromise = null;
-      });
-  }
-  return activeRefreshPromise;
+  return refreshAccessToken().then(() => undefined);
 }
 
 axiosClient.interceptors.request.use((config) => {
@@ -90,6 +82,12 @@ axiosClient.interceptors.response.use(
     if (headerSessionId) {
       writeOtpSessionId(headerSessionId);
     }
+
+    const body = response.data as { accessTokenExpiresAt?: string } | undefined;
+    if (body?.accessTokenExpiresAt) {
+      scheduleProactiveRefresh(body.accessTokenExpiresAt);
+    }
+
     return response;
   },
   async (error: AxiosError) => {
@@ -106,11 +104,18 @@ axiosClient.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        await refreshSession();
+        await refreshAccessToken();
         return await axiosClient(originalRequest);
       } catch (refreshErr) {
-        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
-        return Promise.reject(new NormalizedApiError(normalizeApiError(refreshErr)));
+        if (isConcurrentRefreshError(refreshErr)) {
+          return await axiosClient(originalRequest);
+        }
+        if (isAuthRejection(refreshErr)) {
+          window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+        }
+        return Promise.reject(
+          new NormalizedApiError(normalizeApiError(refreshErr))
+        );
       }
     }
 

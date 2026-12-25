@@ -7,6 +7,8 @@ export interface CallParticipantView {
   stream: MediaStream | null;
   label: string;
   avatarUrl?: string;
+  videoHidden?: boolean;
+  audioMuted?: boolean;
 }
 
 interface CallStageProps {
@@ -29,6 +31,8 @@ export function CallStage({ layout, remote, local }: CallStageProps) {
       label={remote.label}
       avatarUrl={remote.avatarUrl}
       isConnecting={!remote.stream}
+      videoHidden={remote.videoHidden}
+      audioMuted={remote.audioMuted}
       className="size-full"
     />
   );

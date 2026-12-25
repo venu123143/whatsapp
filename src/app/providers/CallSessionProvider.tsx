@@ -9,12 +9,17 @@ import React, {
 } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
+import { SOCKET_EVENTS } from "@/lib/constants";
 import { RTC_CONFIG } from "@/lib/constants/rtcConfig";
+import { queryClient } from "@/lib/query/queryClient";
+import { queryKeys } from "@/lib/query/queryKeys";
+import { formatCallDuration } from "@/lib/utils/date";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   selectActiveCallRoomId,
   selectConnections,
   selectIncomingCall,
+  selectIsInCall,
 } from "@/store/selectors";
 import { setIncomingCall } from "@/store/slices/authSlice";
 import {
@@ -22,21 +27,35 @@ import {
   setIsConnectingCall,
   setIsInCall,
 } from "@/store/slices/callsSlice";
-import type { ChatConnection, InCallChatMessage } from "@/types/models";
+import type {
+  CallAnswerRelayPayload,
+  CallEndReason,
+  CallMediaStatePayload,
+  CallStopRelayPayload,
+  CallType,
+  ChatConnection,
+  InCallChatMessage,
+  IncomingCallOfferPayload,
+  SocketAckResponse,
+} from "@/types/models";
 import incomingCallWav from "@/static/incomming_call.wav";
 
 interface CallSessionContextValue {
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
+  activeCallType: CallType;
   isFrontCamera: boolean;
   isAudioMuted: boolean;
   isVideoMuted: boolean;
+  remoteAudioMuted: boolean;
+  remoteVideoMuted: boolean;
   callMessages: InCallChatMessage[];
   incomingCallerConnection: ChatConnection | null;
   startPeerVideoCall: (room: ChatConnection) => Promise<void>;
+  startPeerAudioCall: (room: ChatConnection) => Promise<void>;
   acceptIncomingCall: () => Promise<void>;
   rejectIncomingCall: () => void;
-  endActiveCall: (notifyPeer?: boolean) => void;
+  endActiveCall: (notifyPeer?: boolean, reason?: CallEndReason) => void;
   toggleMuteAudio: () => void;
   toggleMuteVideo: () => void;
   flipCamera: () => Promise<void>;
@@ -52,6 +71,10 @@ function stopMediaTracks(stream: MediaStream | null) {
   });
 }
 
+function invalidateCallsQueries() {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.calls.all });
+}
+
 export function CallSessionProvider({
   children,
 }: {
@@ -63,12 +86,16 @@ export function CallSessionProvider({
   const connections = useAppSelector(selectConnections);
   const incomingCall = useAppSelector(selectIncomingCall);
   const activeCallRoomId = useAppSelector(selectActiveCallRoomId);
+  const isInCall = useAppSelector(selectIsInCall);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [activeCallType, setActiveCallType] = useState<CallType>("video_call");
   const [isFrontCamera, setIsFrontCamera] = useState(true);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isVideoMuted, setIsVideoMuted] = useState(false);
+  const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
+  const [remoteVideoMuted, setRemoteVideoMuted] = useState(false);
   const [callMessages, setCallMessages] = useState<InCallChatMessage[]>([]);
 
   const peerRef = useRef<RTCPeerConnection | null>(null);
@@ -80,6 +107,9 @@ export function CallSessionProvider({
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const activeCallRoomRef = useRef<string | null>(activeCallRoomId);
+  const activeCallIdRef = useRef<string | null>(null);
+  const activeCallTypeRef = useRef<CallType>("video_call");
+  const isInCallRef = useRef<boolean>(isInCall);
 
   useEffect(() => {
     localStreamRef.current = localStream;
@@ -92,6 +122,10 @@ export function CallSessionProvider({
   useEffect(() => {
     activeCallRoomRef.current = activeCallRoomId;
   }, [activeCallRoomId]);
+
+  useEffect(() => {
+    isInCallRef.current = isInCall;
+  }, [isInCall]);
 
   const stopRingtone = useCallback(() => {
     if (ringtoneRef.current) {
@@ -113,7 +147,6 @@ export function CallSessionProvider({
     }
   }, []);
 
-  // Join all 1-on-1 rooms on the /calls namespace whenever connections update
   const oneToOneRoomIds = useMemo(
     () =>
       connections
@@ -126,7 +159,7 @@ export function CallSessionProvider({
     if (!callsSocket || !isCallsConnected || oneToOneRoomIds.length === 0) {
       return;
     }
-    callsSocket.emit("join_room", oneToOneRoomIds);
+    callsSocket.emit(SOCKET_EVENTS.CALLS.JOIN_ROOM, oneToOneRoomIds);
   }, [callsSocket, isCallsConnected, oneToOneRoomIds]);
 
   const attachDataChannelHandlers = useCallback((channel: RTCDataChannel) => {
@@ -150,47 +183,69 @@ export function CallSessionProvider({
     };
   }, []);
 
+  const resetCallResources = useCallback(() => {
+    if (callTimeoutRef.current) {
+      window.clearTimeout(callTimeoutRef.current);
+      callTimeoutRef.current = null;
+    }
+    stopRingtone();
+
+    stopMediaTracks(localStreamRef.current);
+    stopMediaTracks(remoteStreamRef.current);
+    setLocalStream(null);
+    setRemoteStream(null);
+    setIsAudioMuted(false);
+    setIsVideoMuted(false);
+    setRemoteAudioMuted(false);
+    setRemoteVideoMuted(false);
+    setCallMessages([]);
+
+    if (dataChannelRef.current) {
+      dataChannelRef.current.close();
+      dataChannelRef.current = null;
+    }
+
+    if (peerRef.current) {
+      peerRef.current.ontrack = null;
+      peerRef.current.onicecandidate = null;
+      peerRef.current.oniceconnectionstatechange = null;
+      peerRef.current.close();
+      peerRef.current = null;
+    }
+
+    pendingOfferRef.current = null;
+    pendingIceCandidatesRef.current = [];
+    activeCallIdRef.current = null;
+    dispatch(setIsInCall(false));
+    dispatch(setIsConnectingCall(false));
+    dispatch(
+      setIncomingCall({
+        roomId: null,
+        callId: null,
+        active: false,
+      })
+    );
+  }, [dispatch, stopRingtone]);
+
   const endActiveCall = useCallback(
-    (notifyPeer = true) => {
-      if (callTimeoutRef.current) {
-        window.clearTimeout(callTimeoutRef.current);
-        callTimeoutRef.current = null;
-      }
-      stopRingtone();
-
+    (notifyPeer = true, reason: CallEndReason = "completed") => {
       const targetRoom = activeCallRoomRef.current;
+      const callId = activeCallIdRef.current;
+
       if (notifyPeer && targetRoom && callsSocket?.connected) {
-        callsSocket.emit("stop-call", { to: targetRoom });
+        callsSocket.emit(
+          SOCKET_EVENTS.CALLS.STOP_CALL,
+          { to: targetRoom, callId: callId ?? undefined, reason },
+          () => {
+            invalidateCallsQueries();
+          }
+        );
       }
 
-      stopMediaTracks(localStreamRef.current);
-      stopMediaTracks(remoteStreamRef.current);
-      setLocalStream(null);
-      setRemoteStream(null);
-      setIsAudioMuted(false);
-      setIsVideoMuted(false);
-      setCallMessages([]);
-
-      if (dataChannelRef.current) {
-        dataChannelRef.current.close();
-        dataChannelRef.current = null;
-      }
-
-      if (peerRef.current) {
-        peerRef.current.ontrack = null;
-        peerRef.current.onicecandidate = null;
-        peerRef.current.oniceconnectionstatechange = null;
-        peerRef.current.close();
-        peerRef.current = null;
-      }
-
-      pendingOfferRef.current = null;
-      pendingIceCandidatesRef.current = [];
-      dispatch(setIsInCall(false));
-      dispatch(setIsConnectingCall(false));
-      dispatch(setIncomingCall({ roomId: null, active: false }));
+      resetCallResources();
+      invalidateCallsQueries();
     },
-    [callsSocket, dispatch, stopRingtone]
+    [callsSocket, resetCallResources]
   );
 
   const flushQueuedIceCandidates = useCallback(
@@ -225,10 +280,13 @@ export function CallSessionProvider({
       pc.onicecandidate = (event) => {
         if (event.candidate && callsSocket?.connected) {
           const eventName =
-            role === "caller" ? "ice-candidate-offer" : "ice-candidate-answer";
+            role === "caller"
+              ? SOCKET_EVENTS.CALLS.ICE_OFFER
+              : SOCKET_EVENTS.CALLS.ICE_ANSWER;
           callsSocket.emit(eventName, {
             candidate: event.candidate,
             to: roomId,
+            callId: activeCallIdRef.current ?? undefined,
           });
         }
       };
@@ -252,7 +310,6 @@ export function CallSessionProvider({
     [callsSocket, dispatch]
   );
 
-  // Listen to /calls signalling events
   useEffect(() => {
     if (!callsSocket || !isCallsConnected) return;
 
@@ -278,19 +335,40 @@ export function CallSessionProvider({
       }
     };
 
-    const onCallOffer = (data: {
-      from: string;
-      offer: RTCSessionDescriptionInit;
-    }) => {
+    const onCallOffer = (data: IncomingCallOfferPayload) => {
+      if (isInCallRef.current || activeCallRoomRef.current) {
+        callsSocket.emit(SOCKET_EVENTS.CALLS.CALL_BUSY, {
+          to: data.from,
+          callId: data.callId,
+        });
+        return;
+      }
+
       pendingOfferRef.current = data.offer;
-      dispatch(setIncomingCall({ roomId: data.from, active: true }));
+      activeCallIdRef.current = data.callId ?? null;
+      const incomingType: CallType =
+        data.callType === "audio_call" ? "audio_call" : "video_call";
+      activeCallTypeRef.current = incomingType;
+      setActiveCallType(incomingType);
+
+      dispatch(
+        setIncomingCall({
+          roomId: data.from,
+          callId: data.callId ?? null,
+          callType: incomingType,
+          callerName: data.caller?.name || data.caller?.mobile,
+          callerProfile: data.caller?.profile,
+          active: true,
+        })
+      );
       playRingtone();
     };
 
-    const onCallAnswer = async (data: {
-      answer: RTCSessionDescriptionInit;
-    }) => {
+    const onCallAnswer = async (data: CallAnswerRelayPayload) => {
       stopRingtone();
+      if (data.callId) {
+        activeCallIdRef.current = data.callId;
+      }
       const pc = peerRef.current;
       if (pc && data.answer) {
         await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
@@ -299,37 +377,74 @@ export function CallSessionProvider({
       }
     };
 
-    const onStopCall = () => {
-      endActiveCall(false);
+    const onStopCall = (data: CallStopRelayPayload) => {
+      if (data?.status === "rejected") {
+        toast.info("Call was declined");
+      } else if (data?.status === "missed") {
+        toast.info("Missed call");
+      } else if (data?.callDuration && data.callDuration > 0) {
+        toast.info(`Call ended · ${formatCallDuration(data.callDuration)}`);
+      }
+      resetCallResources();
+      invalidateCallsQueries();
     };
 
-    callsSocket.on("ice-candidate-offer", onIceCandidateOffer);
-    callsSocket.on("ice-candidate-answer", onIceCandidateAnswer);
-    callsSocket.on("call-offer", onCallOffer);
-    callsSocket.on("call-answer", onCallAnswer);
-    callsSocket.on("stop-call", onStopCall);
+    const onCallBusy = () => {
+      toast.info("User is busy on another call");
+      resetCallResources();
+      invalidateCallsQueries();
+    };
+
+    const onCallMissed = () => {
+      toast.info("No answer — call missed");
+      resetCallResources();
+      invalidateCallsQueries();
+    };
+
+    const onCallMediaState = (data: CallMediaStatePayload) => {
+      if (typeof data.audioMuted === "boolean") {
+        setRemoteAudioMuted(data.audioMuted);
+      }
+      if (typeof data.videoMuted === "boolean") {
+        setRemoteVideoMuted(data.videoMuted);
+      }
+    };
+
+    callsSocket.on(SOCKET_EVENTS.CALLS.ICE_OFFER, onIceCandidateOffer);
+    callsSocket.on(SOCKET_EVENTS.CALLS.ICE_ANSWER, onIceCandidateAnswer);
+    callsSocket.on(SOCKET_EVENTS.CALLS.CALL_OFFER, onCallOffer);
+    callsSocket.on(SOCKET_EVENTS.CALLS.CALL_ANSWER, onCallAnswer);
+    callsSocket.on(SOCKET_EVENTS.CALLS.STOP_CALL, onStopCall);
+    callsSocket.on(SOCKET_EVENTS.CALLS.CALL_BUSY, onCallBusy);
+    callsSocket.on(SOCKET_EVENTS.CALLS.CALL_MISSED, onCallMissed);
+    callsSocket.on(SOCKET_EVENTS.CALLS.CALL_MEDIA_STATE, onCallMediaState);
 
     return () => {
-      callsSocket.off("ice-candidate-offer", onIceCandidateOffer);
-      callsSocket.off("ice-candidate-answer", onIceCandidateAnswer);
-      callsSocket.off("call-offer", onCallOffer);
-      callsSocket.off("call-answer", onCallAnswer);
-      callsSocket.off("stop-call", onStopCall);
+      callsSocket.off(SOCKET_EVENTS.CALLS.ICE_OFFER, onIceCandidateOffer);
+      callsSocket.off(SOCKET_EVENTS.CALLS.ICE_ANSWER, onIceCandidateAnswer);
+      callsSocket.off(SOCKET_EVENTS.CALLS.CALL_OFFER, onCallOffer);
+      callsSocket.off(SOCKET_EVENTS.CALLS.CALL_ANSWER, onCallAnswer);
+      callsSocket.off(SOCKET_EVENTS.CALLS.STOP_CALL, onStopCall);
+      callsSocket.off(SOCKET_EVENTS.CALLS.CALL_BUSY, onCallBusy);
+      callsSocket.off(SOCKET_EVENTS.CALLS.CALL_MISSED, onCallMissed);
+      callsSocket.off(SOCKET_EVENTS.CALLS.CALL_MEDIA_STATE, onCallMediaState);
     };
   }, [
     callsSocket,
     isCallsConnected,
     dispatch,
-    endActiveCall,
     flushQueuedIceCandidates,
     playRingtone,
+    resetCallResources,
     stopRingtone,
   ]);
 
-  const startPeerVideoCall = useCallback(
-    async (room: ChatConnection) => {
+  const startPeerCall = useCallback(
+    async (room: ChatConnection, callType: CallType) => {
       if (room.conn_type === "group") {
-        toast.info("Direct video call is available for 1-on-1 chats. Use Calls Hub for group rooms.");
+        toast.info(
+          "Direct calls are available for 1-on-1 chats. Use Calls Hub for group rooms."
+        );
         return;
       }
       if (!callsSocket?.connected) {
@@ -338,14 +453,18 @@ export function CallSessionProvider({
       }
 
       try {
+        activeCallTypeRef.current = callType;
+        setActiveCallType(callType);
         dispatch(setIsConnectingCall(true));
         dispatch(setActiveCallRoomId(room.room_id));
 
+        const wantVideo = callType === "video_call";
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
+          video: wantVideo,
           audio: true,
         });
         setLocalStream(stream);
+        setIsVideoMuted(!wantVideo);
 
         const pc = createPeerConnection(room.room_id, "caller");
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
@@ -356,20 +475,38 @@ export function CallSessionProvider({
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
-        callsSocket.emit("call-offer", { offer, to: room.room_id });
+        callsSocket.emit(
+          SOCKET_EVENTS.CALLS.CALL_OFFER,
+          {
+            offer,
+            to: room.room_id,
+            callType,
+            title: room.display_name,
+            isGroupCall: false,
+          },
+          (ack: SocketAckResponse<{ callId: string; status: string }>) => {
+            if (ack?.data?.callId) {
+              activeCallIdRef.current = ack.data.callId;
+            }
+            invalidateCallsQueries();
+          }
+        );
+
         dispatch(setIsInCall(true));
 
         callTimeoutRef.current = window.setTimeout(() => {
           if (peerRef.current?.iceConnectionState !== "connected") {
             toast.error("No answer — call timed out.");
-            endActiveCall(true);
+            endActiveCall(true, "timeout");
           }
-        }, 30_000);
+        }, 45_000);
       } catch (err) {
         const message =
-          err instanceof Error ? err.message : "Unable to access camera/microphone";
+          err instanceof Error
+            ? err.message
+            : "Unable to access camera/microphone";
         toast.error(message);
-        endActiveCall(false);
+        endActiveCall(false, "error");
       }
     },
     [
@@ -381,6 +518,16 @@ export function CallSessionProvider({
     ]
   );
 
+  const startPeerVideoCall = useCallback(
+    (room: ChatConnection) => startPeerCall(room, "video_call"),
+    [startPeerCall]
+  );
+
+  const startPeerAudioCall = useCallback(
+    (room: ChatConnection) => startPeerCall(room, "audio_call"),
+    [startPeerCall]
+  );
+
   const acceptIncomingCall = useCallback(async () => {
     const roomId = incomingCall.roomId;
     const offer = pendingOfferRef.current;
@@ -388,6 +535,7 @@ export function CallSessionProvider({
 
     try {
       stopRingtone();
+      const wantVideo = activeCallTypeRef.current === "video_call";
       dispatch(setIsConnectingCall(true));
       dispatch(setActiveCallRoomId(roomId));
 
@@ -400,24 +548,45 @@ export function CallSessionProvider({
       await flushQueuedIceCandidates(pc);
 
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
+        video: wantVideo,
         audio: true,
       });
       setLocalStream(stream);
+      setIsVideoMuted(!wantVideo);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
-      callsSocket.emit("call-answer", { answer, to: roomId });
-      dispatch(setIncomingCall({ roomId: null, active: false }));
+      callsSocket.emit(
+        SOCKET_EVENTS.CALLS.CALL_ANSWER,
+        {
+          answer,
+          to: roomId,
+          callId: incomingCall.callId ?? activeCallIdRef.current ?? undefined,
+        },
+        (ack: SocketAckResponse<{ callId: string | null; answeredAt: string }>) => {
+          if (ack?.data?.callId) {
+            activeCallIdRef.current = ack.data.callId;
+          }
+          invalidateCallsQueries();
+        }
+      );
+
+      dispatch(
+        setIncomingCall({
+          roomId: null,
+          callId: null,
+          active: false,
+        })
+      );
       dispatch(setIsInCall(true));
       dispatch(setIsConnectingCall(false));
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to join incoming call";
       toast.error(message);
-      endActiveCall(true);
+      endActiveCall(true, "error");
     }
   }, [
     attachDataChannelHandlers,
@@ -426,6 +595,7 @@ export function CallSessionProvider({
     dispatch,
     endActiveCall,
     flushQueuedIceCandidates,
+    incomingCall.callId,
     incomingCall.roomId,
     stopRingtone,
   ]);
@@ -433,31 +603,66 @@ export function CallSessionProvider({
   const rejectIncomingCall = useCallback(() => {
     stopRingtone();
     if (incomingCall.roomId && callsSocket?.connected) {
-      callsSocket.emit("stop-call", { to: incomingCall.roomId });
+      callsSocket.emit(
+        SOCKET_EVENTS.CALLS.REJECT_CALL,
+        {
+          to: incomingCall.roomId,
+          callId: incomingCall.callId ?? activeCallIdRef.current ?? undefined,
+          reason: "rejected",
+        },
+        () => {
+          invalidateCallsQueries();
+        }
+      );
     }
     pendingOfferRef.current = null;
     pendingIceCandidatesRef.current = [];
-    dispatch(setIncomingCall({ roomId: null, active: false }));
-  }, [callsSocket, dispatch, incomingCall.roomId, stopRingtone]);
+    activeCallIdRef.current = null;
+    dispatch(
+      setIncomingCall({
+        roomId: null,
+        callId: null,
+        active: false,
+      })
+    );
+  }, [callsSocket, dispatch, incomingCall.callId, incomingCall.roomId, stopRingtone]);
 
   const toggleMuteAudio = useCallback(() => {
     const track = localStreamRef.current?.getAudioTracks()[0];
     if (track) {
       track.enabled = !track.enabled;
-      setIsAudioMuted(!track.enabled);
+      const nextMuted = !track.enabled;
+      setIsAudioMuted(nextMuted);
+      if (activeCallRoomRef.current && callsSocket?.connected) {
+        callsSocket.emit(SOCKET_EVENTS.CALLS.CALL_MEDIA_STATE, {
+          to: activeCallRoomRef.current,
+          callId: activeCallIdRef.current ?? undefined,
+          audioMuted: nextMuted,
+        });
+      }
     }
-  }, []);
+  }, [callsSocket]);
 
   const toggleMuteVideo = useCallback(() => {
     const track = localStreamRef.current?.getVideoTracks()[0];
     if (track) {
       track.enabled = !track.enabled;
-      setIsVideoMuted(!track.enabled);
+      const nextMuted = !track.enabled;
+      setIsVideoMuted(nextMuted);
+      if (activeCallRoomRef.current && callsSocket?.connected) {
+        callsSocket.emit(SOCKET_EVENTS.CALLS.CALL_MEDIA_STATE, {
+          to: activeCallRoomRef.current,
+          callId: activeCallIdRef.current ?? undefined,
+          videoMuted: nextMuted,
+        });
+      }
     }
-  }, []);
+  }, [callsSocket]);
 
   const flipCamera = useCallback(async () => {
-    if (!localStreamRef.current) return;
+    if (!localStreamRef.current || activeCallTypeRef.current !== "video_call") {
+      return;
+    }
     try {
       const nextFront = !isFrontCamera;
       localStreamRef.current.getVideoTracks().forEach((t) => t.stop());
@@ -522,12 +727,16 @@ export function CallSessionProvider({
     () => ({
       localStream,
       remoteStream,
+      activeCallType,
       isFrontCamera,
       isAudioMuted,
       isVideoMuted,
+      remoteAudioMuted,
+      remoteVideoMuted,
       callMessages,
       incomingCallerConnection,
       startPeerVideoCall,
+      startPeerAudioCall,
       acceptIncomingCall,
       rejectIncomingCall,
       endActiveCall,
@@ -539,12 +748,16 @@ export function CallSessionProvider({
     [
       localStream,
       remoteStream,
+      activeCallType,
       isFrontCamera,
       isAudioMuted,
       isVideoMuted,
+      remoteAudioMuted,
+      remoteVideoMuted,
       callMessages,
       incomingCallerConnection,
       startPeerVideoCall,
+      startPeerAudioCall,
       acceptIncomingCall,
       rejectIncomingCall,
       endActiveCall,

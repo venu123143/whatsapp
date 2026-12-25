@@ -13,6 +13,13 @@ export const selectChatsLoading = (state: RootState) => state.chat.chatsLoading;
 export const selectReplyingTo = (state: RootState) => state.chat.replyingTo;
 export const selectEditingMessage = (state: RootState) => state.chat.editingMessage;
 export const selectDeletingMessage = (state: RootState) => state.chat.deletingMessage;
+export const selectTypingByRoom = (state: RootState) => state.chat.typingByRoom;
+
+export const selectActiveRoomTypingUsers = createSelector(
+  [selectTypingByRoom, selectActiveRoomId],
+  (typingByRoom, activeRoomId) =>
+    activeRoomId ? typingByRoom[activeRoomId] ?? [] : []
+);
 
 export const selectActiveConnection = createSelector(
   [selectConnections, selectActiveRoomId],

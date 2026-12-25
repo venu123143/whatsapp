@@ -45,7 +45,6 @@ export const apiToastMiddleware: Middleware = (storeApi) => (next) => (action) =
     // If an authenticated endpoint failed with 401 even after refresh, drop session cleanly
     if (
       payload?.status === 401 &&
-      prefix !== "auth/loadSession" &&
       prefix !== "auth/sendOtp" &&
       prefix !== "auth/verifyOtp"
     ) {
@@ -53,7 +52,11 @@ export const apiToastMiddleware: Middleware = (storeApi) => (next) => (action) =
     }
 
     if (config?.showError !== false && payload?.message) {
-      toast.error(payload.message);
+      if (payload.title && payload.title !== "Error") {
+        toast.error(payload.title, { description: payload.message });
+      } else {
+        toast.error(payload.message);
+      }
     }
   }
 

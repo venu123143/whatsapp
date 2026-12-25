@@ -27,7 +27,10 @@ export function SearchInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={cn("pl-9 pr-8 h-9 rounded-xl bg-muted/65 border-transparent focus-visible:bg-background", className)}
+          className={cn(
+            "pl-9.5 pr-8 h-9 rounded-full bg-muted/70 border border-transparent text-sm placeholder:text-muted-foreground/85 focus-visible:bg-background focus-visible:border-primary/40",
+            className
+          )}
           {...props}
         />
         {value.length > 0 && (

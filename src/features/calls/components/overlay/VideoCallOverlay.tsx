@@ -28,6 +28,8 @@ export function VideoCallOverlay() {
     isFrontCamera,
     isAudioMuted,
     isVideoMuted,
+    remoteAudioMuted,
+    remoteVideoMuted,
     callMessages,
     endActiveCall,
     toggleMuteAudio,
@@ -77,6 +79,8 @@ export function VideoCallOverlay() {
           stream: remoteStream,
           label: formatDisplayName(peerConnection?.display_name ?? CALLS_CONFIG.DEFAULT_PEER_LABEL),
           avatarUrl: peerConnection?.profile,
+          videoHidden: remoteVideoMuted,
+          audioMuted: remoteAudioMuted,
         }}
         local={{
           stream: localStream,

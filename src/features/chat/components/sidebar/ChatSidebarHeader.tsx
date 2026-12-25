@@ -38,19 +38,22 @@ export function ChatSidebarHeader({ totalChats }: { totalChats: number }) {
   const notificationsEnabled = useAppSelector(selectNotificationsEnabled);
 
   return (
-    <header className="flex h-15 shrink-0 items-center justify-between px-4 border-b bg-sidebar-header">
-      <div className="flex items-center gap-2">
-        <h1 className="font-display text-lg font-bold tracking-tight text-foreground">
+    <header className="flex h-16 shrink-0 items-center justify-between px-4 bg-sidebar">
+      <div className="flex items-center gap-2.5">
+        <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
           Chats
         </h1>
         {totalChats > 0 && (
-          <Badge variant="secondary" className="text-[11px]">
+          <Badge
+            variant="secondary"
+            className="h-5 rounded-full bg-primary/12 px-2 text-[11px] font-semibold text-primary tabular-nums"
+          >
             {totalChats}
           </Badge>
         )}
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         <IconButton
           tooltip="New Chat"
           onClick={() => dispatch(setActiveSheet("new-chat"))}

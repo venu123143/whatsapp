@@ -25,16 +25,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CALLS_CONFIG } from "@/features/calls/constants/calls.constants";
-import { useActionStatus } from "@/hooks/useActionStatus";
-import { useAppDispatch } from "@/store";
-import {
-  createCallThunk,
-  fetchLiveCallsThunk,
-} from "@/store/slices/callsSlice";
+import { useCreateCallMutation } from "@/features/calls/hooks/useCallsQueries";
 
 export function CreateCallCard() {
-  const dispatch = useAppDispatch();
-  const { isLoading: isCreatingCall } = useActionStatus(createCallThunk);
+  const createCallMutation = useCreateCallMutation();
+  const isCreatingCall = createCallMutation.isPending;
 
   const [title, setTitle] = useState("");
   const [callType, setCallType] = useState<"video" | "audio">("video");
@@ -49,19 +44,16 @@ export function CreateCallCard() {
     }
 
     try {
-      await dispatch(
-        createCallThunk({
-          title: title.trim() || undefined,
-          callType,
-          pin: requirePin ? pinCode : undefined,
-        })
-      ).unwrap();
+      await createCallMutation.mutateAsync({
+        title: title.trim() || undefined,
+        callType,
+        pin: requirePin ? pinCode : undefined,
+      });
       setTitle("");
       setPinCode("");
       setRequirePin(false);
-      void dispatch(fetchLiveCallsThunk());
     } catch {
-      // Handled globally by apiToastMiddleware
+      // Handled by mutation onError toast
     }
   };
 

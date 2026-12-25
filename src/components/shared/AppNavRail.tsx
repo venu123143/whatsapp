@@ -55,8 +55,8 @@ export function AppNavRail() {
   return (
     <>
       {/* Desktop & Tablet Vertical Navigation Rail */}
-      <aside className="hidden md:flex h-full w-16 shrink-0 flex-col items-center justify-between border-r bg-rail py-3 select-none z-20">
-        <div className="flex flex-col items-center gap-2">
+      <aside className="hidden md:flex h-full w-16 shrink-0 flex-col items-center justify-between border-r border-border/60 bg-rail py-3.5 select-none z-20">
+        <div className="flex flex-col items-center gap-2.5">
           {/* Chats */}
           <div className="relative">
             <IconButton
@@ -65,6 +65,7 @@ export function AppNavRail() {
               size="icon-lg"
               variant={isChatsRoute ? "secondary" : "ghost"}
               className={cn(
+                "rounded-xl",
                 isChatsRoute && "bg-primary/15 text-primary hover:bg-primary/20"
               )}
               onClick={() => navigate("/")}
@@ -86,6 +87,7 @@ export function AppNavRail() {
               size="icon-lg"
               variant={isStatusRoute ? "secondary" : "ghost"}
               className={cn(
+                "rounded-xl",
                 isStatusRoute && "bg-primary/15 text-primary hover:bg-primary/20"
               )}
               onClick={() => navigate("/status")}
@@ -104,6 +106,7 @@ export function AppNavRail() {
             size="icon-lg"
             variant={isCallsRoute ? "secondary" : "ghost"}
             className={cn(
+              "rounded-xl",
               isCallsRoute && "bg-primary/15 text-primary hover:bg-primary/20"
             )}
             onClick={() => navigate("/calls")}
@@ -111,11 +114,14 @@ export function AppNavRail() {
             <PhoneCallIcon className="size-5" />
           </IconButton>
 
+          <div className="my-1 h-px w-6 bg-border/80" />
+
           {/* Quick New Chat */}
           <IconButton
             tooltip="New Chat or Group"
             tooltipSide="right"
             size="icon-lg"
+            className="rounded-xl text-muted-foreground hover:text-foreground"
             onClick={() => {
               if (!isChatsRoute) navigate("/");
               dispatch(setActiveSheet("new-chat"));

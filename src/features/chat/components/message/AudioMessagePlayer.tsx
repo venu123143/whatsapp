@@ -72,6 +72,7 @@ export function AudioMessagePlayer({
             <DeliveryTick
               sent={message.send}
               seen={message.seen}
+              status={message.status}
               recipientOnline={recipientOnline}
             />
           )}

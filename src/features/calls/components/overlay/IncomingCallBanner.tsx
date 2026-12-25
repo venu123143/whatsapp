@@ -18,9 +18,14 @@ export function IncomingCallBanner() {
 
   if (!incomingCall.active || isInCall) return null;
 
+  const isAudioCall = incomingCall.callType === "audio_call";
   const callerName = formatDisplayName(
-    incomingCallerConnection?.display_name ?? "Incoming Caller"
+    incomingCallerConnection?.display_name ||
+      incomingCall.callerName ||
+      "Incoming Caller"
   );
+  const callerAvatar =
+    incomingCallerConnection?.profile || incomingCall.callerProfile;
 
   return (
     <div className="fixed top-4 inset-x-4 sm:left-auto sm:right-6 sm:w-96 z-50 animate-in slide-in-from-top-4 fade-in-0 duration-200">
@@ -29,7 +34,7 @@ export function IncomingCallBanner() {
           <div className="relative">
             <span className="absolute -inset-1 rounded-full bg-primary/30 animate-ping" />
             <UserAvatar
-              src={incomingCallerConnection?.profile}
+              src={callerAvatar}
               name={callerName}
               size="lg"
               ring
@@ -40,8 +45,12 @@ export function IncomingCallBanner() {
               {callerName}
             </p>
             <p className="flex items-center gap-1 text-xs text-primary font-medium">
-              <VideoIcon className="size-3.5" />
-              Incoming video call...
+              {isAudioCall ? (
+                <PhoneIcon className="size-3.5" />
+              ) : (
+                <VideoIcon className="size-3.5" />
+              )}
+              {isAudioCall ? "Incoming voice call..." : "Incoming video call..."}
             </p>
           </div>
         </div>

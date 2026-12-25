@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MicIcon, SendHorizontalIcon } from "lucide-react";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { IconButton } from "@/components/shared/IconButton";
@@ -20,21 +20,62 @@ import { setReplyingTo } from "@/store/slices/chatSlice";
 import { openCameraDialog, setVoiceRecording } from "@/store/slices/uiSlice";
 import type { ChatConnection } from "@/types/models";
 
+const TYPING_STOP_DELAY_MS = 1_500;
+
 export function MessageComposer({
   connection,
 }: {
   connection: ChatConnection;
 }) {
   const dispatch = useAppDispatch();
-  const { sendChatMessage } = useSockets();
+  const { sendChatMessage, emitTypingStart, emitTypingStop } = useSockets();
 
   const user = useAppSelector(selectCurrentUser);
   const replyingTo = useAppSelector(selectReplyingTo);
   const isVoiceRecording = useAppSelector(selectIsVoiceRecording);
 
   const [text, setText] = useState("");
+  const isTypingRef = useRef(false);
+  const typingTimerRef = useRef<number | null>(null);
   const { isUploadingMedia, uploadPhotoFiles, uploadDocumentFile } =
     useMessageAttachments(connection);
+
+  const stopTypingNow = useCallback(() => {
+    if (typingTimerRef.current) {
+      window.clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+    if (isTypingRef.current) {
+      isTypingRef.current = false;
+      emitTypingStop(connection.room_id);
+    }
+  }, [connection.room_id, emitTypingStop]);
+
+  useEffect(() => {
+    return () => {
+      stopTypingNow();
+    };
+  }, [stopTypingNow]);
+
+  const handleTextChange = (nextValue: string) => {
+    setText(nextValue);
+    if (!nextValue.trim()) {
+      stopTypingNow();
+      return;
+    }
+    if (!isTypingRef.current) {
+      isTypingRef.current = true;
+      emitTypingStart(connection.room_id);
+    }
+    if (typingTimerRef.current) {
+      window.clearTimeout(typingTimerRef.current);
+    }
+    typingTimerRef.current = window.setTimeout(() => {
+      isTypingRef.current = false;
+      emitTypingStop(connection.room_id);
+      typingTimerRef.current = null;
+    }, TYPING_STOP_DELAY_MS);
+  };
 
   if (isVoiceRecording) {
     return <VoiceRecorderBar connection={connection} />;
@@ -44,6 +85,7 @@ export function MessageComposer({
     const clean = text.trim();
     if (!clean || !user) return;
 
+    stopTypingNow();
     const outgoing = createOptimisticChatMessage({
       connection,
       sender: user,
@@ -77,7 +119,7 @@ export function MessageComposer({
 
       <div className="flex items-end gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5">
         <EmojiPickerPopover
-          onSelectEmoji={(emoji) => setText((prev) => `${prev}${emoji}`)}
+          onSelectEmoji={(emoji) => handleTextChange(`${text}${emoji}`)}
         />
 
         <AttachmentMenuPopover
@@ -89,8 +131,9 @@ export function MessageComposer({
 
         <Textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => handleTextChange(e.target.value)}
           onKeyDown={handleKeyDown}
+          onBlur={stopTypingNow}
           placeholder="Type a message..."
           rows={1}
           className="max-h-32 min-h-10 flex-1 resize-none rounded-2xl bg-background px-3.5 py-2.5 text-sm"

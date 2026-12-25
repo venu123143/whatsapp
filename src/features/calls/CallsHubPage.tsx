@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -7,32 +7,22 @@ import {
   JoinCallPinDialog,
   LiveCallsPanel,
 } from "@/features/calls/components/hub";
-import { useActionStatus } from "@/hooks/useActionStatus";
-import { formatDisplayName } from "@/lib/utils/phone";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { selectLiveCalls, selectRecentCalls } from "@/store/selectors";
 import {
-  fetchCallsHistoryThunk,
-  fetchLiveCallsThunk,
-} from "@/store/slices/callsSlice";
+  useCallsHistoryQuery,
+  useLiveCallsQuery,
+} from "@/features/calls/hooks/useCallsQueries";
+import { formatDisplayName } from "@/lib/utils/phone";
 import type { CallRecord } from "@/types/models";
 
 export function CallsHubPage() {
-  const dispatch = useAppDispatch();
-  const liveCalls = useAppSelector(selectLiveCalls);
-  const recentCalls = useAppSelector(selectRecentCalls);
+  const liveQuery = useLiveCallsQuery();
+  const historyQuery = useCallsHistoryQuery();
 
-  const { isLoading: isLiveLoading } = useActionStatus(fetchLiveCallsThunk);
-  const { isLoading: isHistoryLoading } = useActionStatus(
-    fetchCallsHistoryThunk
-  );
+  const liveCalls = liveQuery.data ?? [];
+  const recentCalls = historyQuery.data?.items ?? [];
+  const totalHistory = historyQuery.data?.total ?? recentCalls.length;
 
   const [joiningCall, setJoiningCall] = useState<CallRecord | null>(null);
-
-  useEffect(() => {
-    void dispatch(fetchLiveCallsThunk());
-    void dispatch(fetchCallsHistoryThunk());
-  }, [dispatch]);
 
   const handleJoinCall = (call: CallRecord) => {
     if (call.pin) {
@@ -53,7 +43,7 @@ export function CallsHubPage() {
         <div className="lg:col-span-3 h-full overflow-hidden">
           <LiveCallsPanel
             liveCalls={liveCalls}
-            isLoading={isLiveLoading}
+            isLoading={liveQuery.isLoading}
             onJoinCall={handleJoinCall}
           />
         </div>
@@ -63,7 +53,11 @@ export function CallsHubPage() {
         <div className="lg:col-span-3 h-full overflow-hidden">
           <CallHistoryPanel
             recentCalls={recentCalls}
-            isLoading={isHistoryLoading}
+            totalCount={totalHistory}
+            isLoading={historyQuery.isLoading}
+            hasMore={Boolean(historyQuery.hasNextPage)}
+            isFetchingMore={historyQuery.isFetchingNextPage}
+            onLoadMore={() => void historyQuery.fetchNextPage()}
           />
         </div>
       </div>
@@ -82,7 +76,7 @@ export function CallsHubPage() {
           <TabsContent value="live" className="flex-1 overflow-hidden">
             <LiveCallsPanel
               liveCalls={liveCalls}
-              isLoading={isLiveLoading}
+              isLoading={liveQuery.isLoading}
               onJoinCall={handleJoinCall}
             />
           </TabsContent>
@@ -92,7 +86,11 @@ export function CallsHubPage() {
           <TabsContent value="history" className="flex-1 overflow-hidden">
             <CallHistoryPanel
               recentCalls={recentCalls}
-              isLoading={isHistoryLoading}
+              totalCount={totalHistory}
+              isLoading={historyQuery.isLoading}
+              hasMore={Boolean(historyQuery.hasNextPage)}
+              isFetchingMore={historyQuery.isFetchingNextPage}
+              onLoadMore={() => void historyQuery.fetchNextPage()}
             />
           </TabsContent>
         </Tabs>

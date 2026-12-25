@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from "react";
-import { MessageSquareDashedIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo } from "react";
+import { Loader2Icon, MessageSquareDashedIcon } from "lucide-react";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { MessageComposer } from "@/features/chat/components/composer";
@@ -8,15 +8,15 @@ import { ScrollToBottomButton } from "@/features/chat/components/conversation/Sc
 import { ChatHeader } from "@/features/chat/components/header";
 import { MessageBubble } from "@/features/chat/components/message";
 import { useChatScroll } from "@/features/chat/hooks/useChatScroll";
+import { useRoomMessagesQuery } from "@/features/chat/hooks/useRoomMessagesQuery";
 import {
   getMessageDomId,
   getMessageStableKey,
 } from "@/features/chat/utils/messageParser";
-import { isDifferentDay } from "@/lib/utils/date";
+import { formatMessageTime, isDifferentDay } from "@/lib/utils/date";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
-  selectActiveRoomImageItems,
-  selectActiveVisibleMessages,
+  selectActiveRoomTypingUsers,
   selectInChatSearch,
 } from "@/store/selectors";
 import { openLightbox } from "@/store/slices/uiSlice";
@@ -31,8 +31,31 @@ export function ChatConversationPane({
   const { emitSeenForRoom } = useSockets();
 
   const inChatSearch = useAppSelector(selectInChatSearch);
-  const visibleMessages = useAppSelector(selectActiveVisibleMessages);
-  const roomImageItems = useAppSelector(selectActiveRoomImageItems);
+  const typingUsers = useAppSelector(selectActiveRoomTypingUsers);
+
+  const {
+    messages,
+    imageItems,
+    isLoadingInitial,
+    isFetchingOlder,
+    hasMoreOlder,
+    fetchOlder,
+  } = useRoomMessagesQuery(connection.room_id);
+
+  const visibleMessages = useMemo(() => {
+    const query = inChatSearch.trim().toLowerCase();
+    if (!query) return messages;
+    return messages.filter((m) => m.message?.toLowerCase().includes(query));
+  }, [inChatSearch, messages]);
+
+  const roomImageItems = useMemo(
+    () =>
+      imageItems.map((item) => ({
+        ...item,
+        caption: formatMessageTime(item.timestamp),
+      })),
+    [imageItems]
+  );
 
   const {
     scrollContainerRef,
@@ -42,16 +65,22 @@ export function ChatConversationPane({
     handleScroll,
     jumpToReplyMessage,
   } = useChatScroll({
-    connection,
+    roomId: connection.room_id,
+    messages,
     isSearchActive: Boolean(inChatSearch.trim()),
+    hasMoreOlder,
+    isFetchingOlder,
+    onLoadOlder: fetchOlder,
   });
 
   useEffect(() => {
-    const hasUnread = connection.messages?.some((m) => !m.isMyMsg && !m.seen);
-    if (hasUnread) {
-      emitSeenForRoom(connection);
+    const unreadIds = messages
+      .filter((m) => !m.isMyMsg && !m.seen && Boolean(m._id))
+      .map((m) => m._id as string);
+    if (unreadIds.length > 0) {
+      emitSeenForRoom(connection.room_id, unreadIds);
     }
-  }, [connection, emitSeenForRoom]);
+  }, [connection.room_id, emitSeenForRoom, messages]);
 
   const handleOpenImage = useCallback(
     (clickedMessage: ChatMessage) => {
@@ -82,7 +111,23 @@ export function ChatConversationPane({
           onScroll={handleScroll}
           className="h-full w-full overflow-y-auto chat-wallpaper px-3 sm:px-8 lg:px-14 py-4 space-y-1.5"
         >
-          {visibleMessages.length === 0 ? (
+          {isFetchingOlder && (
+            <div className="flex justify-center py-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full border bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-2xs">
+                <Loader2Icon className="size-3.5 animate-spin text-primary" />
+                Loading older messages...
+              </div>
+            </div>
+          )}
+
+          {isLoadingInitial ? (
+            <div className="flex h-full items-center justify-center">
+              <div className="inline-flex items-center gap-2 rounded-full border bg-card/90 px-4 py-2 text-sm text-muted-foreground shadow-sm">
+                <Loader2Icon className="size-4 animate-spin text-primary" />
+                Loading conversation...
+              </div>
+            </div>
+          ) : visibleMessages.length === 0 ? (
             <div className="flex h-full items-center justify-center">
               <EmptyState
                 icon={<MessageSquareDashedIcon className="size-6" />}
@@ -122,6 +167,23 @@ export function ChatConversationPane({
                 </div>
               );
             })
+          )}
+
+          {typingUsers.length > 0 && (
+            <div className="flex justify-start px-2.5 pt-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-bubble-incoming px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+                <span className="inline-flex gap-0.5">
+                  <span className="size-1.5 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.3s]" />
+                  <span className="size-1.5 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.15s]" />
+                  <span className="size-1.5 rounded-full bg-emerald-500 animate-bounce" />
+                </span>
+                <span>
+                  {connection.conn_type === "group"
+                    ? `${typingUsers[0]?.userName || "Someone"} is typing`
+                    : "typing"}
+                </span>
+              </div>
+            </div>
           )}
         </div>
 

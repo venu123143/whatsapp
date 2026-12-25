@@ -1,20 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CHAT_UI_CONSTANTS } from "@/features/chat/constants/chat.constants";
-import type { ChatConnection } from "@/types/models";
+import type { ChatMessage } from "@/types/models";
+
+const TOP_LOAD_THRESHOLD_PX = 80;
 
 interface UseChatScrollParams {
-  connection: ChatConnection;
+  roomId: string;
+  messages: ChatMessage[];
   isSearchActive: boolean;
+  hasMoreOlder: boolean;
+  isFetchingOlder: boolean;
+  onLoadOlder: () => Promise<unknown>;
 }
 
 export function useChatScroll({
-  connection,
+  roomId,
+  messages,
   isSearchActive,
+  hasMoreOlder,
+  isFetchingOlder,
+  onLoadOlder,
 }: UseChatScrollParams) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isScrolledUpRef = useRef(false);
-  const prevRoomIdRef = useRef<string>(connection.room_id);
-  const prevMsgCountRef = useRef<number>(connection.messages?.length ?? 0);
+  const prevRoomIdRef = useRef<string>(roomId);
+  const prevMsgCountRef = useRef<number>(messages.length);
+  const prevFirstMsgIdRef = useRef<string | undefined>(messages[0]?._id);
+  const prependAnchorRef = useRef<{
+    scrollHeight: number;
+    scrollTop: number;
+  } | null>(null);
+  const loadingOlderRef = useRef(false);
 
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [newBelowCount, setNewBelowCount] = useState(0);
@@ -28,6 +44,21 @@ export function useChatScroll({
     setNewBelowCount(0);
   }, []);
 
+  const triggerLoadOlder = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !hasMoreOlder || isFetchingOlder || loadingOlderRef.current) {
+      return;
+    }
+    loadingOlderRef.current = true;
+    prependAnchorRef.current = {
+      scrollHeight: el.scrollHeight,
+      scrollTop: el.scrollTop,
+    };
+    void onLoadOlder().finally(() => {
+      loadingOlderRef.current = false;
+    });
+  }, [hasMoreOlder, isFetchingOlder, onLoadOlder]);
+
   const handleScroll = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -40,22 +71,58 @@ export function useChatScroll({
     if (!scrolledUp) {
       setNewBelowCount(0);
     }
-  }, []);
+
+    if (el.scrollTop <= TOP_LOAD_THRESHOLD_PX && !isSearchActive) {
+      triggerLoadOlder();
+    }
+  }, [isSearchActive, triggerLoadOlder]);
+
+  // Restore exact viewport position when an older cursor page prepends at top.
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    const anchor = prependAnchorRef.current;
+    const currentFirstId = messages[0]?._id;
+    const didPrepend =
+      anchor &&
+      messages.length > prevMsgCountRef.current &&
+      currentFirstId !== prevFirstMsgIdRef.current;
+
+    if (el && didPrepend) {
+      el.scrollTop = el.scrollHeight - anchor.scrollHeight + anchor.scrollTop;
+      prependAnchorRef.current = null;
+    }
+  }, [messages]);
 
   useEffect(() => {
-    const currentCount = connection.messages?.length ?? 0;
-    const roomChanged = prevRoomIdRef.current !== connection.room_id;
+    const currentCount = messages.length;
+    const roomChanged = prevRoomIdRef.current !== roomId;
+    const currentFirstId = messages[0]?._id;
+    const wasPrepend =
+      prevFirstMsgIdRef.current &&
+      currentFirstId &&
+      currentFirstId !== prevFirstMsgIdRef.current &&
+      currentCount > prevMsgCountRef.current;
 
     if (roomChanged) {
-      prevRoomIdRef.current = connection.room_id;
+      prevRoomIdRef.current = roomId;
       prevMsgCountRef.current = currentCount;
+      prevFirstMsgIdRef.current = currentFirstId;
+      prependAnchorRef.current = null;
       scrollToBottom("instant");
       return;
     }
 
-    if (currentCount > prevMsgCountRef.current && !isSearchActive) {
+    // Initial page resolved right after switching to an uncached room.
+    if (prevMsgCountRef.current === 0 && currentCount > 0) {
+      prevMsgCountRef.current = currentCount;
+      prevFirstMsgIdRef.current = currentFirstId;
+      scrollToBottom("instant");
+      return;
+    }
+
+    if (!wasPrepend && currentCount > prevMsgCountRef.current && !isSearchActive) {
       const addedCount = currentCount - prevMsgCountRef.current;
-      const latestMessage = connection.messages?.[currentCount - 1];
+      const latestMessage = messages[currentCount - 1];
 
       if (!isScrolledUpRef.current || latestMessage?.isMyMsg) {
         scrollToBottom("smooth");
@@ -65,12 +132,8 @@ export function useChatScroll({
     }
 
     prevMsgCountRef.current = currentCount;
-  }, [
-    connection.room_id,
-    connection.messages,
-    isSearchActive,
-    scrollToBottom,
-  ]);
+    prevFirstMsgIdRef.current = currentFirstId;
+  }, [roomId, messages, isSearchActive, scrollToBottom]);
 
   const jumpToReplyMessage = useCallback((replyId: string) => {
     const targetEl = document.getElementById(`msg-${replyId}`);
@@ -89,5 +152,6 @@ export function useChatScroll({
     scrollToBottom,
     handleScroll,
     jumpToReplyMessage,
+    triggerLoadOlder,
   };
 }

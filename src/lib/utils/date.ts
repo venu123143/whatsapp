@@ -60,6 +60,31 @@ export function formatDurationClock(totalSeconds: number): string {
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
+export function formatCallDuration(totalSeconds?: number | null): string {
+  if (!totalSeconds || !Number.isFinite(totalSeconds) || totalSeconds <= 0) {
+    return "0s";
+  }
+  const secs = Math.floor(totalSeconds);
+  if (secs < 60) return `${secs}s`;
+  const hours = Math.floor(secs / 3600);
+  const mins = Math.floor((secs % 3600) / 60);
+  const remSecs = secs % 60;
+  if (hours > 0) {
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  }
+  return remSecs > 0 ? `${mins}m ${remSecs}s` : `${mins}m`;
+}
+
+export function formatLastSeen(inputDate?: string | null): string {
+  if (!inputDate) return "";
+  const divider = formatChatDayDivider(inputDate);
+  const time = formatMessageTime(inputDate);
+  if (!divider || !time) return "";
+  if (divider === "Today") return `Last seen today at ${time}`;
+  if (divider === "Yesterday") return `Last seen yesterday at ${time}`;
+  return `Last seen ${divider} at ${time}`;
+}
+
 export function isDifferentDay(currentIso?: string, previousIso?: string): boolean {
   if (!currentIso) return false;
   if (!previousIso) return true;
