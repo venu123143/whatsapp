@@ -53,7 +53,7 @@ export function AppShell() {
           if (!open) dispatch(closeCameraDialog());
         }}
         title={CAMERA_DIALOG_TITLES[cameraDialog.target]}
-        onCapture={(file, dataUrl) => void handleCameraCapture(file, dataUrl)}
+        onCapture={(file) => void handleCameraCapture(file)}
       />
     </div>
   );

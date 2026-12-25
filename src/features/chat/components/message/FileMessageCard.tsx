@@ -15,8 +15,11 @@ export function FileMessageCard({ message }: { message: ChatMessage }) {
       {message.file && (
         <a
           href={message.file}
+          target="_blank"
+          rel="noopener noreferrer"
           download={message.message || "document"}
           className="rounded-full p-1.5 hover:bg-black/10 dark:hover:bg-white/10"
+          aria-label={`Download ${message.message || "document"}`}
         >
           <DownloadIcon className="size-4" />
         </a>

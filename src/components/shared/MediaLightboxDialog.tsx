@@ -84,12 +84,12 @@ export function MediaLightboxDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-none w-screen h-[100dvh] rounded-none border-0 bg-black/95 p-0 flex flex-col justify-between overflow-hidden"
+        className="inset-0 top-0 left-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none sm:max-w-none max-h-[100dvh] rounded-none border-0 bg-black/95 p-0 gap-0 shadow-none flex flex-col justify-between overflow-hidden"
       >
         <DialogTitle className="sr-only">Media Viewer</DialogTitle>
 
         {/* Top Toolbar */}
-        <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 to-transparent z-20 text-white">
+        <div className="shrink-0 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 to-transparent z-20 text-white">
           <div className="text-sm font-medium truncate">
             {items.length > 1
               ? `${currentIndex + 1} of ${items.length}`
@@ -139,7 +139,10 @@ export function MediaLightboxDialog({
 
         {/* Main Stage */}
         <div
-          className="relative flex-1 flex items-center justify-center overflow-hidden select-none"
+          className="relative min-h-0 flex-1 flex items-center justify-center overflow-hidden select-none px-12 sm:px-20 py-2"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onOpenChange(false);
+          }}
           onWheel={(e) => {
             const delta = e.deltaY > 0 ? -0.2 : 0.2;
             setZoom((z) => Math.max(0.5, Math.min(3.5, +(z + delta).toFixed(2))));
@@ -158,7 +161,7 @@ export function MediaLightboxDialog({
 
           <div
             {...dragHandlers}
-            className="touch-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+            className="touch-none cursor-grab active:cursor-grabbing flex items-center justify-center max-h-full max-w-full"
             style={{
               transform: `translate3d(${position.x}px, ${position.y}px, 0) scale(${zoom})`,
             }}
@@ -167,7 +170,7 @@ export function MediaLightboxDialog({
               src={currentItem.url}
               alt={currentItem.caption ?? "Full view"}
               draggable={false}
-              className="max-h-[78dvh] max-w-[92vw] object-contain rounded-lg shadow-2xl"
+              className="max-h-[82dvh] max-w-[calc(100vw-6rem)] sm:max-w-[calc(100vw-10rem)] object-contain rounded-lg shadow-2xl"
             />
           </div>
 
@@ -185,7 +188,7 @@ export function MediaLightboxDialog({
 
         {/* Thumbnail Strip */}
         {items.length > 1 && (
-          <div className="flex items-center justify-center gap-2 px-4 py-3 bg-black/75 overflow-x-auto z-20">
+          <div className="shrink-0 flex items-center justify-center gap-2 px-4 py-3 bg-black/75 overflow-x-auto z-20">
             {items.map((item, idx) => (
               <button
                 key={`${item.url}-${idx}`}

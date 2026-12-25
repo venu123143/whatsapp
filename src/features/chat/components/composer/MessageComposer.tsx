@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MicIcon, SendHorizontalIcon } from "lucide-react";
+import { Loader2Icon, MicIcon, SendHorizontalIcon } from "lucide-react";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { IconButton } from "@/components/shared/IconButton";
+import {
+  MediaPreviewStrip,
+  type PendingAttachmentItem,
+} from "@/components/shared/MediaPreviewStrip";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AttachmentMenuPopover } from "@/features/chat/components/composer/AttachmentMenuPopover";
@@ -17,7 +21,11 @@ import {
   selectReplyingTo,
 } from "@/store/selectors";
 import { setReplyingTo } from "@/store/slices/chatSlice";
-import { openCameraDialog, setVoiceRecording } from "@/store/slices/uiSlice";
+import {
+  openCameraDialog,
+  openLightbox,
+  setVoiceRecording,
+} from "@/store/slices/uiSlice";
 import type { ChatConnection } from "@/types/models";
 
 const TYPING_STOP_DELAY_MS = 1_500;
@@ -37,8 +45,15 @@ export function MessageComposer({
   const [text, setText] = useState("");
   const isTypingRef = useRef(false);
   const typingTimerRef = useRef<number | null>(null);
-  const { isUploadingMedia, uploadPhotoFiles, uploadDocumentFile } =
-    useMessageAttachments(connection);
+  const {
+    isUploadingMedia,
+    pendingAttachments,
+    uploadPhotoFiles,
+    uploadDocumentFile,
+    removePendingAttachment,
+    clearPendingAttachments,
+    uploadAndSendPending,
+  } = useMessageAttachments(connection);
 
   const stopTypingNow = useCallback(() => {
     if (typingTimerRef.current) {
@@ -77,15 +92,42 @@ export function MessageComposer({
     }, TYPING_STOP_DELAY_MS);
   };
 
+  const handlePreviewPendingImage = (clicked: PendingAttachmentItem) => {
+    const previewable = pendingAttachments.filter(
+      (item) => item.kind === "image" && Boolean(item.previewUrl)
+    );
+    const index = previewable.findIndex((item) => item.id === clicked.id);
+    dispatch(
+      openLightbox({
+        items: previewable.map((item) => ({
+          url: item.previewUrl as string,
+          caption: item.file.name,
+        })),
+        initialIndex: index >= 0 ? index : 0,
+      })
+    );
+  };
+
   if (isVoiceRecording) {
     return <VoiceRecorderBar connection={connection} />;
   }
 
-  const handleSendText = () => {
-    const clean = text.trim();
-    if (!clean || !user) return;
+  const hasPending = pendingAttachments.length > 0;
+  const canSend = (text.trim().length > 0 || hasPending) && !isUploadingMedia;
 
+  const handleSend = async () => {
+    if (!user || isUploadingMedia) return;
     stopTypingNow();
+
+    if (hasPending) {
+      const ok = await uploadAndSendPending(text);
+      if (ok) setText("");
+      return;
+    }
+
+    const clean = text.trim();
+    if (!clean) return;
+
     const outgoing = createOptimisticChatMessage({
       connection,
       sender: user,
@@ -104,7 +146,7 @@ export function MessageComposer({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSendText();
+      void handleSend();
     }
   };
 
@@ -117,6 +159,14 @@ export function MessageComposer({
         />
       )}
 
+      <MediaPreviewStrip
+        items={pendingAttachments}
+        isUploading={isUploadingMedia}
+        onRemove={removePendingAttachment}
+        onClearAll={clearPendingAttachments}
+        onPreviewImage={handlePreviewPendingImage}
+      />
+
       <div className="flex items-end gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5">
         <EmojiPickerPopover
           onSelectEmoji={(emoji) => handleTextChange(`${text}${emoji}`)}
@@ -124,8 +174,8 @@ export function MessageComposer({
 
         <AttachmentMenuPopover
           isUploading={isUploadingMedia}
-          onSelectPhotos={(files) => void uploadPhotoFiles(files)}
-          onSelectDocument={(file) => void uploadDocumentFile(file)}
+          onSelectPhotos={uploadPhotoFiles}
+          onSelectDocument={uploadDocumentFile}
           onOpenCamera={() => dispatch(openCameraDialog("chat"))}
         />
 
@@ -134,20 +184,26 @@ export function MessageComposer({
           onChange={(e) => handleTextChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={stopTypingNow}
-          placeholder="Type a message..."
+          placeholder={hasPending ? "Add a caption..." : "Type a message..."}
           rows={1}
+          disabled={isUploadingMedia}
           className="max-h-32 min-h-10 flex-1 resize-none rounded-2xl bg-background px-3.5 py-2.5 text-sm"
         />
 
-        {text.trim().length > 0 ? (
+        {canSend || isUploadingMedia ? (
           <Button
             type="button"
             size="icon"
-            onClick={handleSendText}
+            disabled={isUploadingMedia}
+            onClick={() => void handleSend()}
             className="shrink-0 mb-0.5 size-10 rounded-full"
             aria-label="Send message"
           >
-            <SendHorizontalIcon className="size-4.5" />
+            {isUploadingMedia ? (
+              <Loader2Icon className="size-4.5 animate-spin" />
+            ) : (
+              <SendHorizontalIcon className="size-4.5" />
+            )}
           </Button>
         ) : (
           <IconButton

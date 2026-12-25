@@ -1,14 +1,12 @@
 import {
   BanIcon,
-  FileTextIcon,
   ImageIcon,
   MicIcon,
   PhoneIncomingIcon,
 } from "lucide-react";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
-import { DeliveryTick } from "@/features/chat/components/message/DeliveryTick";
-import { CHAT_UI_CONSTANTS } from "@/constants/constant";
+import { CHAT_MESSAGE_MARKERS, CHAT_UI_CONSTANTS } from "@/constants/constant";
 import {
   formatCappedCount,
   isDeletedChatMessage,
@@ -18,7 +16,7 @@ import { formatSidebarTimestamp } from "@/lib/utils/date";
 import { formatDisplayName } from "@/lib/utils/phone";
 import { useAppSelector } from "@/store";
 import { selectTypingByRoom } from "@/store/selectors";
-import type { ChatConnection, ChatMessage } from "@/types/models";
+import type { ChatConnection, LastMessagePreview as LastMessagePreviewType } from "@/types/models";
 
 interface ChatListItemProps {
   connection: ChatConnection;
@@ -31,10 +29,10 @@ function LastMessagePreview({
   lastMessage,
   isGroup,
 }: {
-  lastMessage: ChatMessage | null;
+  lastMessage: LastMessagePreviewType | null;
   isGroup: boolean;
 }) {
-  if (!lastMessage) {
+  if (!lastMessage || (!lastMessage.message && !lastMessage._id)) {
     return (
       <span className="italic opacity-75">
         {isGroup ? "Group created — say hello!" : "Tap to start chatting"}
@@ -51,31 +49,25 @@ function LastMessagePreview({
     );
   }
 
-  switch (lastMessage.msgType) {
-    case "image":
-      return (
-        <span className="inline-flex items-center gap-1">
-          <ImageIcon className="size-3.5 shrink-0" />
-          Photo
-        </span>
-      );
-    case "audio":
-      return (
-        <span className="inline-flex items-center gap-1">
-          <MicIcon className="size-3.5 shrink-0" />
-          Voice message
-        </span>
-      );
-    case "file":
-      return (
-        <span className="inline-flex items-center gap-1">
-          <FileTextIcon className="size-3.5 shrink-0" />
-          {lastMessage.message || "Document"}
-        </span>
-      );
-    default:
-      return <span className="truncate">{lastMessage.message}</span>;
+  if (lastMessage.message === CHAT_MESSAGE_MARKERS.IMAGE_DEFAULT_TEXT) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <ImageIcon className="size-3.5 shrink-0" />
+        Photo
+      </span>
+    );
   }
+
+  if (lastMessage.message === CHAT_MESSAGE_MARKERS.AUDIO_DEFAULT_TEXT) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <MicIcon className="size-3.5 shrink-0" />
+        Voice message
+      </span>
+    );
+  }
+
+  return <span className="truncate">{lastMessage.message}</span>;
 }
 
 export function ChatListItem({
@@ -86,7 +78,6 @@ export function ChatListItem({
 }: ChatListItemProps) {
   const displayName = formatDisplayName(connection.display_name);
   const lastMsg = connection.lastMessage;
-  const isDeleted = Boolean(lastMsg?.isDeleted || isDeletedChatMessage(lastMsg?.message));
   const isGroup = connection.conn_type === "group";
   const typingByRoom = useAppSelector(selectTypingByRoom);
   const isTyping = (typingByRoom[connection.room_id]?.length ?? 0) > 0;
@@ -132,20 +123,9 @@ export function ChatListItem({
                 typing...
               </span>
             ) : (
-              <>
-                {lastMsg?.isMyMsg && !isDeleted && (
-                  <DeliveryTick
-                    sent={Boolean(lastMsg.send)}
-                    seen={Boolean(lastMsg.seen)}
-                    status={lastMsg.status}
-                    recipientOnline={Boolean(connection.online_status)}
-                    className="shrink-0"
-                  />
-                )}
-                <div className="truncate">
-                  <LastMessagePreview lastMessage={lastMsg} isGroup={isGroup} />
-                </div>
-              </>
+              <div className="truncate">
+                <LastMessagePreview lastMessage={lastMsg} isGroup={isGroup} />
+              </div>
             )}
           </div>
 

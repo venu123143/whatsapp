@@ -1,9 +1,9 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
-import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
 import { STATUS_CAPTIONS, STATUS_TOASTS } from "@/constants/constant";
-import { usersApi } from "@/lib/api/services/usersApi";
+import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
+import { uploadSingleFileToS3 } from "@/lib/api/services/uploadService";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   selectActiveConnection,
@@ -14,8 +14,8 @@ import { uploadUserAvatarThunk } from "@/store/slices/authSlice";
 import { addMyStatusSlide } from "@/store/slices/statusSlice";
 
 /**
- * Routes a photo from the global camera dialog to whichever feature opened it:
- * profile avatar, status update, or the active chat.
+ * Routes a photo from the global camera dialog to whichever feature opened it.
+ * Always uploads to S3 (POST /api/users/images) for status/chat — never base64.
  */
 export function useGlobalCameraCapture() {
   const dispatch = useAppDispatch();
@@ -25,7 +25,7 @@ export function useGlobalCameraCapture() {
   const { target } = useAppSelector(selectCameraDialog);
 
   return useCallback(
-    async (file: File, dataUrl: string) => {
+    async (file: File) => {
       if (!user) return;
 
       switch (target) {
@@ -33,28 +33,41 @@ export function useGlobalCameraCapture() {
           void dispatch(uploadUserAvatarThunk({ id: user._id, file }));
           return;
 
-        case "status":
-          dispatch(addMyStatusSlide({ imageUrl: dataUrl, caption: STATUS_CAPTIONS.CAMERA_PHOTO }));
-          toast.success(STATUS_TOASTS.CAMERA_POSTED);
+        case "status": {
+          try {
+            const uploaded = await uploadSingleFileToS3(file);
+            dispatch(
+              addMyStatusSlide({
+                imageUrl: uploaded.url,
+                caption: STATUS_CAPTIONS.CAMERA_PHOTO,
+              })
+            );
+            toast.success(STATUS_TOASTS.CAMERA_POSTED);
+          } catch (err) {
+            toast.error(
+              err instanceof Error ? err.message : "Failed to upload status photo"
+            );
+          }
           return;
+        }
 
         case "chat": {
           if (!activeConnection) return;
-          let imageUrl = dataUrl;
           try {
-            const uploaded = await usersApi.uploadChatImages([file]);
-            imageUrl = uploaded?.data?.[0]?.url ?? dataUrl;
-          } catch {
-            // Upload failed: fall back to sending the captured data URL inline.
+            const uploaded = await uploadSingleFileToS3(file);
+            sendChatMessage(
+              createOptimisticChatMessage({
+                connection: activeConnection,
+                sender: user,
+                msgType: "image",
+                file: uploaded.url,
+              })
+            );
+          } catch (err) {
+            toast.error(
+              err instanceof Error ? err.message : "Failed to upload camera photo"
+            );
           }
-          sendChatMessage(
-            createOptimisticChatMessage({
-              connection: activeConnection,
-              sender: user,
-              msgType: "image",
-              file: imageUrl,
-            })
-          );
         }
       }
     },

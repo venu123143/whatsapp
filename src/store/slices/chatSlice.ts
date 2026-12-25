@@ -6,6 +6,7 @@ import type {
   ChatConnection,
   ChatMessage,
   GroupDetails,
+  LastMessagePreview,
   MessageDeliveredEventPayload,
   TypingUser,
   UpdateViewEventPayload,
@@ -13,6 +14,14 @@ import type {
   UserPresenceEventPayload,
   UserTypingEventPayload,
 } from "@/types/models";
+
+function toLastMessagePreview(msg: ChatMessage): LastMessagePreview {
+  return {
+    _id: msg._id,
+    message: msg.message,
+    date: msg.date,
+  };
+}
 
 export type ChatFilterTab = "all" | "unread" | "groups";
 
@@ -160,17 +169,14 @@ const chatSlice = createSlice({
       const incoming = action.payload;
       const room = state.connections.find((c) => c.room_id === incoming.room_id);
       if (!room) return;
-      room.lastMessage = {
-        ...room.lastMessage,
-        ...incoming,
-      };
+      room.lastMessage = toLastMessagePreview(incoming);
       sortConnectionsByRecency(state.connections);
     },
     receiveIncomingMessage(state, action: PayloadAction<ChatMessage>) {
       const msg = action.payload;
       const room = state.connections.find((c) => c.room_id === msg.room_id);
       if (!room) return;
-      room.lastMessage = msg;
+      room.lastMessage = toLastMessagePreview(msg);
       if (state.activeRoomId !== room.room_id) {
         room.unreadCount = (room.unreadCount ?? 0) + 1;
       } else {
@@ -183,10 +189,7 @@ const chatSlice = createSlice({
       const room = state.connections.find((c) => c.room_id === updated.room_id);
       if (!room) return;
       if (room.lastMessage?._id === updated._id) {
-        room.lastMessage = {
-          ...room.lastMessage,
-          ...updated,
-        };
+        room.lastMessage = toLastMessagePreview(updated);
       }
     },
     removeMessageLocally(
@@ -200,34 +203,14 @@ const chatSlice = createSlice({
         room.lastMessage = null;
       }
     },
-    applyUpdateView(state, action: PayloadAction<UpdateViewEventPayload>) {
-      const { room_id, messageIds, seenAt } = action.payload;
-      const room = state.connections.find((c) => c.room_id === room_id);
-      if (!room || !room.lastMessage?.isMyMsg) return;
-
-      const targetIds = new Set(messageIds ?? []);
-      if (
-        targetIds.size === 0 ||
-        (room.lastMessage._id && targetIds.has(room.lastMessage._id))
-      ) {
-        room.lastMessage.seen = true;
-        room.lastMessage.status = "read";
-        room.lastMessage.seenAt = seenAt;
-      }
+    applyUpdateView(_state, _action: PayloadAction<UpdateViewEventPayload>) {
+      // Full read receipts live in the React Query room messages cache.
     },
     applyMessagesDelivered(
-      state,
-      action: PayloadAction<MessageDeliveredEventPayload>
+      _state,
+      _action: PayloadAction<MessageDeliveredEventPayload>
     ) {
-      const { room_id, messageIds, deliveredAt } = action.payload;
-      const room = state.connections.find((c) => c.room_id === room_id);
-      if (!room?.lastMessage?._id || !messageIds?.length) return;
-      if (messageIds.includes(room.lastMessage._id)) {
-        room.lastMessage.deliveredAt = deliveredAt;
-        if (!room.lastMessage.seen) {
-          room.lastMessage.status = "delivered";
-        }
-      }
+      // Full delivery status lives in the React Query room messages cache.
     },
     setRoomOnlineStatus(
       state,

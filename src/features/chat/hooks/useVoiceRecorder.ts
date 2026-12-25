@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
 import { VOICE_VISUALIZER_CONFIG } from "@/constants/constant";
 import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
-import { blobToBase64 } from "@/lib/utils/file";
+import { uploadSingleFileToS3 } from "@/lib/api/services/uploadService";
+import { revokeObjectUrlSafe } from "@/lib/utils/file";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectCurrentUser } from "@/store/selectors";
 import { setVoiceRecording } from "@/store/slices/uiSlice";
@@ -33,10 +34,8 @@ export function useVoiceRecorder(connection: ChatConnection) {
   }, []);
 
   const revokePreview = useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
+    revokeObjectUrlSafe(previewUrlRef.current);
+    previewUrlRef.current = null;
   }, []);
 
   const startRecording = useCallback(async () => {
@@ -136,17 +135,27 @@ export function useVoiceRecorder(connection: ChatConnection) {
       return;
     }
 
-    const base64Audio = await blobToBase64(targetBlob);
-    const voiceMsg = createOptimisticChatMessage({
-      connection,
-      sender: user,
-      msgType: "audio",
-      file: base64Audio,
-    });
+    try {
+      const mimeType = targetBlob.type || VOICE_VISUALIZER_CONFIG.FALLBACK_AUDIO_MIME;
+      const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mp4") ? "m4a" : "webm";
+      const audioFile = new File([targetBlob], `voice-note-${Date.now()}.${ext}`, {
+        type: mimeType,
+      });
 
-    sendChatMessage(voiceMsg);
-    revokePreview();
-    dispatch(setVoiceRecording(false));
+      const uploaded = await uploadSingleFileToS3(audioFile, { compressImages: false });
+      const voiceMsg = createOptimisticChatMessage({
+        connection,
+        sender: user,
+        msgType: "audio",
+        file: uploaded.url,
+      });
+
+      sendChatMessage(voiceMsg);
+      revokePreview();
+      dispatch(setVoiceRecording(false));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload voice note");
+    }
   }, [
     audioBlob,
     connection,

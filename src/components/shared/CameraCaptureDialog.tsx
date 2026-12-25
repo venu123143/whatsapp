@@ -16,14 +16,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/shared/IconButton";
-import { dataUrlToFile } from "@/lib/utils/file";
+import { revokeObjectUrlSafe } from "@/lib/utils/file";
 
 interface CameraCaptureDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title?: string;
   description?: string;
-  onCapture: (file: File, dataUrl: string) => void;
+  onCapture: (file: File) => void;
   quality?: number;
 }
 
@@ -37,11 +37,20 @@ export function CameraCaptureDialog({
 }: CameraCaptureDialogProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const capturedUrlRef = useRef<string | null>(null);
 
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [capturedUrl, setCapturedUrl] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const clearCaptured = useCallback(() => {
+    revokeObjectUrlSafe(capturedUrlRef.current);
+    capturedUrlRef.current = null;
+    setCapturedUrl(null);
+    setCapturedFile(null);
+  }, []);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -83,11 +92,13 @@ export function CameraCaptureDialog({
       void startCamera(facingMode);
     } else if (!open) {
       stopCamera();
-      setCapturedUrl(null);
+      clearCaptured();
       setErrorMsg(null);
     }
     return () => stopCamera();
-  }, [open, facingMode, capturedUrl, startCamera, stopCamera]);
+  }, [open, facingMode, capturedUrl, startCamera, stopCamera, clearCaptured]);
+
+  useEffect(() => () => revokeObjectUrlSafe(capturedUrlRef.current), []);
 
   const handleSnap = () => {
     const video = videoRef.current;
@@ -104,15 +115,28 @@ export function CameraCaptureDialog({
       ctx.scale(-1, 1);
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/jpeg", quality);
-    setCapturedUrl(dataUrl);
-    stopCamera();
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `capture-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        const objectUrl = URL.createObjectURL(blob);
+        revokeObjectUrlSafe(capturedUrlRef.current);
+        capturedUrlRef.current = objectUrl;
+        setCapturedFile(file);
+        setCapturedUrl(objectUrl);
+        stopCamera();
+      },
+      "image/jpeg",
+      quality
+    );
   };
 
-  const handleConfirm = async () => {
-    if (!capturedUrl) return;
-    const file = await dataUrlToFile(capturedUrl, `capture-${Date.now()}.jpg`);
-    onCapture(file, capturedUrl);
+  const handleConfirm = () => {
+    if (!capturedFile) return;
+    onCapture(capturedFile);
     onOpenChange(false);
   };
 
@@ -120,7 +144,7 @@ export function CameraCaptureDialog({
     if (!capturedUrl) return;
     const link = document.createElement("a");
     link.href = capturedUrl;
-    link.download = `photo-${Date.now()}.jpg`;
+    link.download = capturedFile?.name ?? `photo-${Date.now()}.jpg`;
     link.click();
   };
 
@@ -197,10 +221,7 @@ export function CameraCaptureDialog({
             </>
           ) : (
             <>
-              <Button
-                variant="outline"
-                onClick={() => setCapturedUrl(null)}
-              >
+              <Button variant="outline" onClick={clearCaptured}>
                 <RotateCcwIcon className="size-4" />
                 Retake
               </Button>
@@ -212,7 +233,7 @@ export function CameraCaptureDialog({
                 >
                   <DownloadIcon className="size-4" />
                 </IconButton>
-                <Button onClick={() => void handleConfirm()}>
+                <Button onClick={handleConfirm}>
                   <CheckIcon className="size-4" />
                   Use Photo
                 </Button>

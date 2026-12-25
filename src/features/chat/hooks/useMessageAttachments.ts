@@ -1,108 +1,141 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSockets } from "@/app/providers/SocketProvider";
-import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
-import { usersApi } from "@/lib/api/services/usersApi";
+import type { PendingAttachmentItem } from "@/components/shared/MediaPreviewStrip";
 import { MEDIA_LIMITS } from "@/constants/constant";
-import { blobToBase64, compressImageToDataUrl } from "@/lib/utils/file";
+import { createOptimisticChatMessage } from "@/features/chat/utils/messageFactory";
+import { useFileUpload } from "@/hooks/useFileUpload";
+import { isImageFile, revokeObjectUrlSafe } from "@/lib/utils/file";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectCurrentUser, selectReplyingTo } from "@/store/selectors";
 import { setReplyingTo } from "@/store/slices/chatSlice";
 import type { ChatConnection } from "@/types/models";
+
+const MAX_STAGED_FILES = 10;
 
 export function useMessageAttachments(connection: ChatConnection) {
   const dispatch = useAppDispatch();
   const { sendChatMessage } = useSockets();
   const user = useAppSelector(selectCurrentUser);
   const replyingTo = useAppSelector(selectReplyingTo);
+  const { isUploading: isUploadingMedia, uploadMany } = useFileUpload();
 
-  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<PendingAttachmentItem[]>([]);
+  const pendingRef = useRef<PendingAttachmentItem[]>([]);
 
-  const uploadPhotoFiles = useCallback(
-    async (files: File[]) => {
-      if (files.length === 0 || !user) return;
+  useEffect(() => {
+    pendingRef.current = pendingAttachments;
+  }, [pendingAttachments]);
 
-      setIsUploadingMedia(true);
-      try {
-        let imageUrls: string[] = [];
-        try {
-          const s3Result = await usersApi.uploadChatImages(
-            files.slice(0, MEDIA_LIMITS.MAX_S3_BATCH_IMAGES)
-          );
-          imageUrls = (s3Result?.data ?? [])
-            .map((item) => item.url)
-            .filter(Boolean);
-        } catch {
-          imageUrls = await Promise.all(
-            files.map((file) =>
-              compressImageToDataUrl(
-                file,
-                MEDIA_LIMITS.IMAGE_MAX_DIMENSION_PX,
-                MEDIA_LIMITS.IMAGE_COMPRESSION_QUALITY
-              )
-            )
-          );
-        }
+  const clearPendingAttachments = useCallback(() => {
+    pendingRef.current.forEach((item) => revokeObjectUrlSafe(item.previewUrl));
+    setPendingAttachments([]);
+  }, []);
 
-        for (const fileUrl of imageUrls) {
-          const msg = createOptimisticChatMessage({
-            connection,
-            sender: user,
-            msgType: "image",
-            file: fileUrl,
-            replyingTo,
-          });
-          sendChatMessage(msg);
-        }
+  // Clear previews if user switches conversations or unmounts
+  useEffect(() => {
+    return () => {
+      pendingRef.current.forEach((item) => revokeObjectUrlSafe(item.previewUrl));
+    };
+  }, [connection.room_id]);
 
-        if (replyingTo) {
-          dispatch(setReplyingTo(null));
-        }
-      } catch {
-        toast.error("Failed to attach selected image");
-      } finally {
-        setIsUploadingMedia(false);
+  const stageFiles = useCallback((files: File[]) => {
+    if (files.length === 0) return;
+
+    const validFiles = files.filter((file) => {
+      if (!isImageFile(file) && file.size > MEDIA_LIMITS.MAX_DOCUMENT_BYTES) {
+        toast.error(`"${file.name}" exceeds the 5 MB limit`);
+        return false;
       }
+      return true;
+    });
+    if (validFiles.length === 0) return;
+
+    setPendingAttachments((prev) => {
+      const remainingSlots = MAX_STAGED_FILES - prev.length;
+      if (remainingSlots <= 0) {
+        toast.info(`You can attach up to ${MAX_STAGED_FILES} files at once`);
+        return prev;
+      }
+      const nextItems: PendingAttachmentItem[] = validFiles
+        .slice(0, remainingSlots)
+        .map((file) => {
+          const isImg = isImageFile(file);
+          return {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            file,
+            kind: isImg ? "image" : "file",
+            previewUrl: isImg ? URL.createObjectURL(file) : null,
+          };
+        });
+      return [...prev, ...nextItems];
+    });
+  }, []);
+
+  const stagePhotoFiles = useCallback((files: File[]) => stageFiles(files), [stageFiles]);
+
+  const stageDocumentFile = useCallback(
+    (file: File | undefined) => {
+      if (file) stageFiles([file]);
     },
-    [connection, dispatch, replyingTo, sendChatMessage, user]
+    [stageFiles]
   );
 
-  const uploadDocumentFile = useCallback(
-    async (file: File | undefined) => {
-      if (!file || !user) return;
+  const removePendingAttachment = useCallback((id: string) => {
+    setPendingAttachments((prev) => {
+      const target = prev.find((item) => item.id === id);
+      revokeObjectUrlSafe(target?.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  }, []);
 
-      if (file.size > MEDIA_LIMITS.MAX_DOCUMENT_BYTES) {
-        toast.error("Please select a file smaller than 5 MB");
-        return;
-      }
+  const uploadAndSendPending = useCallback(
+    async (captionText?: string): Promise<boolean> => {
+      if (pendingAttachments.length === 0 || !user) return false;
 
-      setIsUploadingMedia(true);
-      try {
-        const base64Doc = await blobToBase64(file);
-        const docMsg = createOptimisticChatMessage({
-          connection,
-          sender: user,
-          msgType: "file",
-          text: file.name,
-          file: base64Doc,
-          replyingTo,
-        });
-        sendChatMessage(docMsg);
-        if (replyingTo) {
-          dispatch(setReplyingTo(null));
-        }
-      } catch {
-        toast.error("Unable to attach file");
-      } finally {
-        setIsUploadingMedia(false);
+      const uploaded = await uploadMany(pendingAttachments.map((item) => item.file));
+      if (uploaded.length === 0) return false;
+
+      const cleanCaption = captionText?.trim();
+      let captionConsumed = false;
+
+      uploaded.forEach((result, idx) => {
+        const source = pendingAttachments[idx];
+        const isImg = source ? source.kind === "image" : true;
+        const text = isImg
+          ? !captionConsumed && cleanCaption
+            ? ((captionConsumed = true), cleanCaption)
+            : undefined
+          : source?.file.name ?? "Attachment";
+
+        sendChatMessage(
+          createOptimisticChatMessage({
+            connection,
+            sender: user,
+            msgType: isImg ? "image" : "file",
+            text,
+            file: result.url,
+            replyingTo: idx === 0 ? replyingTo : null,
+          })
+        );
+      });
+
+      if (replyingTo) {
+        dispatch(setReplyingTo(null));
       }
+      clearPendingAttachments();
+      return true;
     },
-    [connection, dispatch, replyingTo, sendChatMessage, user]
+    [clearPendingAttachments, connection, dispatch, pendingAttachments, replyingTo, sendChatMessage, uploadMany, user]
   );
 
   return {
     isUploadingMedia,
-    uploadPhotoFiles,
-    uploadDocumentFile,
+    pendingAttachments,
+    uploadPhotoFiles: stagePhotoFiles,
+    uploadDocumentFile: stageDocumentFile,
+    removePendingAttachment,
+    clearPendingAttachments,
+    uploadAndSendPending,
   };
 }

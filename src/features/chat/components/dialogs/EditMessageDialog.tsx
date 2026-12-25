@@ -29,12 +29,15 @@ export function EditMessageDialog() {
     setDraft(editingMessage?.message ?? "");
   }, [editingMessage]);
 
+  const trimmed = draft.trim();
+  const unchanged = trimmed === (editingMessage?.message ?? "").trim();
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingMessage || !draft.trim()) return;
+    if (!editingMessage || !trimmed || unchanged) return;
     setIsSaving(true);
     try {
-      await editChatMessage(editingMessage, draft.trim());
+      await editChatMessage(editingMessage, trimmed);
       dispatch(setEditingMessage(null));
     } finally {
       setIsSaving(false);
@@ -45,11 +48,11 @@ export function EditMessageDialog() {
     <Dialog
       open={Boolean(editingMessage)}
       onOpenChange={(open) => {
-        if (!open) dispatch(setEditingMessage(null));
+        if (!open && !isSaving) dispatch(setEditingMessage(null));
       }}
     >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12 text-left">
           <DialogTitle>Edit Message</DialogTitle>
           <DialogDescription>
             Update your message text below. Everyone in this conversation will
@@ -57,53 +60,64 @@ export function EditMessageDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        {editingMessage && (
-          <div className="rounded-xl chat-wallpaper p-4 pr-6 flex justify-end">
-            <div className="relative rounded-lg rounded-tr-none bg-bubble-outgoing text-bubble-outgoing-foreground px-3 py-2 text-sm max-w-[85%] shadow-sm">
-              <BubbleTail direction="outgoing" />
-              <p className="break-words">{editingMessage.message}</p>
-              <p className="text-[10px] opacity-70 text-right mt-1">
-                {formatMessageTime(editingMessage.date)}
-              </p>
+        <form
+          id="edit-message-form"
+          onSubmit={(e) => void handleSave(e)}
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
+        >
+          {editingMessage && (
+            <div className="shrink-0 rounded-xl chat-wallpaper p-3.5 pr-5 flex justify-end overflow-hidden">
+              <div className="relative flex max-h-40 w-full max-w-[90%] flex-col rounded-lg rounded-tr-none bg-bubble-outgoing text-bubble-outgoing-foreground px-3 py-2 text-sm shadow-sm">
+                <BubbleTail direction="outgoing" />
+                <div className="min-h-0 overflow-y-auto pr-1">
+                  <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-xs sm:text-sm">
+                    {editingMessage.message}
+                  </p>
+                </div>
+                <p className="shrink-0 text-[10px] opacity-70 text-right mt-1">
+                  {formatMessageTime(editingMessage.date)}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={5}
+              placeholder="Edit your message..."
+              autoFocus
+              className="field-sizing-fixed min-h-28 max-h-56 w-full resize-none overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed"
+            />
+            <div className="flex justify-end text-[11px] text-muted-foreground tabular-nums">
+              {draft.length.toLocaleString()} characters
             </div>
           </div>
-        )}
-
-        <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={3}
-            placeholder="Edit your message..."
-            autoFocus
-          />
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isSaving}
-              onClick={() => dispatch(setEditingMessage(null))}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                isSaving ||
-                !draft.trim() ||
-                draft.trim() === editingMessage?.message
-              }
-            >
-              {isSaving ? (
-                <Loader2Icon className="size-4 animate-spin" />
-              ) : (
-                <CheckIcon className="size-4" />
-              )}
-              Save Changes
-            </Button>
-          </DialogFooter>
         </form>
+
+        <DialogFooter className="shrink-0 border-t bg-card px-5 py-3.5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSaving}
+            onClick={() => dispatch(setEditingMessage(null))}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="edit-message-form"
+            disabled={isSaving || !trimmed || unchanged}
+          >
+            {isSaving ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <CheckIcon className="size-4" />
+            )}
+            Save Changes
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

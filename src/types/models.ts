@@ -121,12 +121,18 @@ export interface TypingUser {
   userName?: string;
 }
 
+export interface LastMessagePreview {
+  _id?: string;
+  message: string;
+  date: string;
+}
+
 export interface ChatConnection {
   _id?: string;
   room_id: string;
   conn_type: ConnectionType;
   messages: ChatMessage[];
-  lastMessage: ChatMessage | null;
+  lastMessage: LastMessagePreview | null;
   display_name: string;
   profile?: string;
   about?: string | null;
