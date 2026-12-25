@@ -1,5 +1,6 @@
 import {
   BanIcon,
+  Code2Icon,
   FileAudioIcon,
   FileTextIcon,
   FileVideoIcon,
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { CHAT_MESSAGE_MARKERS, CHAT_UI_CONSTANTS } from "@/constants/constant";
 import {
   formatCappedCount,
+  formatMessagePreviewText,
   isDeletedChatMessage,
   truncateText,
 } from "@/features/chat/utils/messageParser";
@@ -93,9 +95,21 @@ function LastMessagePreview({
     );
   }
 
+  const formatted = formatMessagePreviewText(lastMessage.message);
+  if (formatted.isCode) {
+    return (
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+        <Code2Icon className="size-3.5 shrink-0 text-emerald-500" />
+        <span className="truncate font-mono text-[11px]">
+          {truncateText(formatted.text, CHAT_UI_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH)}
+        </span>
+      </span>
+    );
+  }
+
   return (
     <span className="block truncate">
-      {truncateText(lastMessage.message, CHAT_UI_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH)}
+      {truncateText(formatted.text, CHAT_UI_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH)}
     </span>
   );
 }

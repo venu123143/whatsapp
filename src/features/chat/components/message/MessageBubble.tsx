@@ -88,7 +88,7 @@ export function MessageBubble({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              "group relative max-w-[85%] sm:max-w-[72%] lg:max-w-[60%] rounded-lg px-3 py-2 text-sm shadow-sm",
+              "group relative min-w-0 max-w-[85%] sm:max-w-[72%] lg:max-w-[60%] rounded-lg px-3 py-2 text-sm shadow-sm",
               isOutgoing
                 ? "bg-bubble-outgoing text-bubble-outgoing-foreground rounded-tr-none"
                 : "bg-bubble-incoming text-bubble-incoming-foreground rounded-tl-none"

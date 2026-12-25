@@ -1,5 +1,6 @@
 export * from "./MessageBubble";
 export * from "./BubbleTail";
+export * from "./CodeBlock";
 export * from "./DeliveryTick";
 export * from "./AudioMessagePlayer";
 export * from "./FileMessageCard";
